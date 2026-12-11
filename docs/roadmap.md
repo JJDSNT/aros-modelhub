@@ -1,0 +1,22 @@
+# Functional roadmap
+
+Planning only. Each milestone must deliver a demonstrable capability and regression evidence, not merely a report. Order is a proposal; independent adapters can progress in parallel after contracts stabilize. No implementation authorization is implied.
+
+| Gate | Functional outcome and acceptance |
+|---|---|
+| MM0 | Pin protocols, SDK and dependencies; prove bounded HTTP/TLS, SHA-256 and filesystem operations on target benches. |
+| MM1 | Native catalog registers, lists and resolves local model identities; survives restart; rejects malformed metadata. |
+| MM2 | Content store imports verified blobs, deduplicates identical bytes and recovers interrupted writes; tests disk full and corruption. |
+| MM3 | Import compound model packages with dependencies, immutable revisions and safe paths; resolve a real local model for a consumer. |
+| MM4 | Hugging Face adapter discovers and installs pinned model revision with progress, cancel, auth and resume where supported. |
+| MM5 | OCI/ModelPack adapter installs a reference-generated package; validates manifest, media types and digests. |
+| MM6 | Ollama registry adapter resolves and imports supported model layers and configuration; rejects unsupported layouts. |
+| MM7 | Optional inference.library compatibility adapter reports supported/unsupported/unknown with engine and device evidence; load installed models without copying weights unnecessarily. |
+| MM8 | Transactional update, rollback, leases and garbage collection; fault injection proves old versions remain usable. |
+| MM9 | Remote endpoint catalog exposes models without downloading weights; explicit trust, endpoint-scoped IDs and offline behavior. |
+| MM10 | Native Shell CLI supports search, import, install, list, info, verify, update, remove and cancellation; early CLI fixtures may precede this gate. |
+| MM11 | Zune/MUI application uses shared API, displays progress, errors, licenses and local/remote availability. |
+| MM12 | Sapience integration demonstrates agents/workflows resolving models and inference executing compatible local and remote targets; independent operation preserved. |
+| MM13 | Integrated qualification: hosted x86_64 and m68k management profiles, large-file capable volumes, security/fault regression, bounded resources, packaging and ABI review. |
+
+Final demonstration: discover and install models from independent sources, verify and reuse shared content, resolve a compatible model to inference.library, select a remote model without local weights, update and roll back, and recover from interrupted downloads. Include at least language and non-language model packages. No requirement that m68k execute large models locally. Publishing OCI artifacts and external conversion tooling are future candidates, not initial gates.
