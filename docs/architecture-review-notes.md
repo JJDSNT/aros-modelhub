@@ -23,6 +23,9 @@ Evaluate whether optional adapter evidence should include engine/version, device
 ## User-facing presentation (MM10/MM11)
 Consider presenting discovery, installed packages, remote models, transfers, storage and source configuration through the same shared service contracts. Make local installation, download availability and remote execution availability independent visible dimensions. Surface licenses, provenance, compatibility uncertainty and errors. This is a conceptual UX suggestion, not a prescribed layout or a new feature commitment.
 
+## Shared discovery and provider configuration (MM9/MM11/MM12)
+Evaluate a configure-once experience for model sources and remote providers, including endpoint-scoped identities, aliases, protocol/capability metadata and optional consumer resolution or refresh. Consider direct discovery adapters versus backend-assisted discovery, a shared configuration service versus optional catalog queries, and how inference can expose compatible catalog entries without duplicate registration. Evaluate scoped credential references, separate discovery and execution authorization, secure storage, revocation, stale/offline behavior and explicit egress consent. Do not require shared secrets or a mandatory ModelHub dependency; direct inference configuration must remain possible. RunPod, OpenAI-compatible endpoints and private servers are illustrative cases, not commitments to particular adapters. These are non-binding design candidates; existing gates and acceptance criteria remain unchanged.
+
 ## Review approach
 At the relevant gate, assess each candidate against actual consumer needs, AROS runtime evidence, security, memory and filesystem constraints, and existing contracts. Record adoption, deferral or rejection with rationale if useful. No candidate is mandatory solely because it appears here.
 
