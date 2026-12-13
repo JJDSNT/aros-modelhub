@@ -1,8 +1,8 @@
-# ModelHub Express builds and checks. The compiler and SDK come from the
+# Passarela Express builds and checks. The compiler and SDK come from the
 # qualified pair (~/aros-sdk); set AROS_SDK to use another pair.
 AROS_SDK ?= $(HOME)/aros-sdk/hosted-x86_64/current
 export AROS_SDK
-HOST := .modelhub-build/host
+HOST := .passarela-build/host
 CORE := src/core/text.c src/core/manifest.c src/core/index.c
 SANITIZE := -fsanitize=address,undefined -fno-sanitize-recover=all
 
@@ -27,4 +27,4 @@ check-hosted-x86_64: hosted-x86_64
 check: check-host check-hosted-x86_64
 
 clean:
-	rm -rf .modelhub-build/host .modelhub-build/hosted-x86_64 .modelhub-build/checks
+	rm -rf .passarela-build/host .passarela-build/hosted-x86_64 .passarela-build/checks

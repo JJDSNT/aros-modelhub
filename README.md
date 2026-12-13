@@ -1,13 +1,15 @@
-# AROS ModelHub
+# AROS Passarela
+
+Formerly AROS ModelHub; renamed on 2026-12-13 ([ISSUE-0001](AI_context/issues/ISSUE-0001.md#identity-2026-12-13)).
 
 Native AI model management infrastructure for AROS and the [AROS Sapience](https://github.com/JJDSNT/aros-sapience) suite.
 
-ModelHub aims to discover, acquire, verify, store, version and administer AI models across modalities, inference engines and local or remote environments. It is not an inference engine. Applications may continue to load models directly through [inference.library](https://github.com/JJDSNT/aros-inference) without ModelHub.
+Passarela aims to discover, acquire, verify, store, version and administer AI models across modalities, inference engines and local or remote environments. It is not an inference engine. Applications may continue to load models directly through [inference.library](https://github.com/JJDSNT/aros-inference) without Passarela.
 
 ## Planned deliverables
 
-- Native C `modelhub.library`, with an engine-independent catalog and artifact lifecycle.
-- Shell CLI and Zune/MUI ModelHub application.
+- Native C `passarela.library`, with an engine-independent catalog and artifact lifecycle.
+- Shell CLI and Zune/MUI Passarela application.
 - Local imports, Hugging Face, OCI/ModelPack and Ollama registry adapters; remote service catalogs.
 - Bounded transfers, content-addressed storage, integrity and provenance, versioning and compatibility queries.
 
@@ -17,11 +19,11 @@ All modalities are in scope, including language, speech, vision, image/video gen
 
 Hosted x86_64, with the qualified pair in `~/aros-sdk` (`AROS_SDK` selects another):
 
-    make hosted-x86_64          # Libs/modelhub.library, C/ModelHub, SDK headers
+    make hosted-x86_64          # Libs/passarela.library, C/Passarela, SDK headers
     make check-host             # portable core, with sanitizers (needs OpenSSL headers)
     make check-hosted-x86_64    # native checks in a private copy of the reference guest
 
-Outputs go to `.modelhub-build/`. The `ModelHub` command registers and inspects packages, for example `ModelHub REGISTER piper Work:voice.onnx Work:voice.onnx.json ROLES=weights,config`. The catalog lives under the `MODELHUB:` assign.
+Outputs go to `.passarela-build/`. The `Passarela` command registers and inspects packages, for example `Passarela REGISTER piper Work:voice.onnx Work:voice.onnx.json ROLES=weights,config`. The catalog lives under the `PASSARELA:` assign.
 
 ## Documentation
 
@@ -30,4 +32,4 @@ Outputs go to `.modelhub-build/`. The `ModelHub` command registers and inspects 
 - [Roadmap](docs/roadmap.md)
 - [Security](docs/security.md)
 
-Status: ModelHub Express (ISSUE-0001) in progress; nothing qualified yet. License: [MIT](LICENSE).
+Status: Passarela Express (ISSUE-0001) in progress; E1 qualified on hosted x86_64 with one open item. License: [MIT](LICENSE).

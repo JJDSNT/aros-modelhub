@@ -3,8 +3,8 @@
 
 #include "../core/core.h"
 
-_Static_assert(sizeof(mbedtls_sha256_context) <= sizeof(mh_sha256_ctx), "context storage");
-_Static_assert(_Alignof(mbedtls_sha256_context) <= _Alignof(mh_sha256_ctx), "context alignment");
+_Static_assert(sizeof(mbedtls_sha256_context) <= sizeof(pas_sha256_ctx), "context storage");
+_Static_assert(_Alignof(mbedtls_sha256_context) <= _Alignof(pas_sha256_ctx), "context alignment");
 
 /* sha256.o needs only this from platform_util.o. Defining it here keeps the
  * rest of platform_util.o (gmtime, mbedtls_free) and with it the C runtime
@@ -16,35 +16,35 @@ void mbedtls_platform_zeroize(void *buffer, size_t length)
         *p++ = 0;
 }
 
-int mh_sha256_init(mh_sha256_ctx *ctx)
+int pas_sha256_init(pas_sha256_ctx *ctx)
 {
     mbedtls_sha256_init((mbedtls_sha256_context *)ctx);
     return mbedtls_sha256_starts((mbedtls_sha256_context *)ctx, 0) ? -1 : 0;
 }
 
-int mh_sha256_update(mh_sha256_ctx *ctx, const void *data, size_t bytes)
+int pas_sha256_update(pas_sha256_ctx *ctx, const void *data, size_t bytes)
 {
     return mbedtls_sha256_update((mbedtls_sha256_context *)ctx, data, bytes) ? -1 : 0;
 }
 
-int mh_sha256_final(mh_sha256_ctx *ctx, uint8_t digest[MH_DIGEST_BYTES])
+int pas_sha256_final(pas_sha256_ctx *ctx, uint8_t digest[PAS_DIGEST_BYTES])
 {
     return mbedtls_sha256_finish((mbedtls_sha256_context *)ctx, digest) ? -1 : 0;
 }
 
-void mh_sha256_free(mh_sha256_ctx *ctx)
+void pas_sha256_free(pas_sha256_ctx *ctx)
 {
     mbedtls_sha256_free((mbedtls_sha256_context *)ctx);
 }
 
-int mh_sha256(const void *data, size_t bytes, uint8_t digest[MH_DIGEST_BYTES])
+int pas_sha256(const void *data, size_t bytes, uint8_t digest[PAS_DIGEST_BYTES])
 {
-    mh_sha256_ctx ctx;
-    int status = mh_sha256_init(&ctx);
+    pas_sha256_ctx ctx;
+    int status = pas_sha256_init(&ctx);
     if (!status)
-        status = mh_sha256_update(&ctx, data, bytes);
+        status = pas_sha256_update(&ctx, data, bytes);
     if (!status)
-        status = mh_sha256_final(&ctx, digest);
-    mh_sha256_free(&ctx);
+        status = pas_sha256_final(&ctx, digest);
+    pas_sha256_free(&ctx);
     return status;
 }

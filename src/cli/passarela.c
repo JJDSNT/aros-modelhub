@@ -1,19 +1,19 @@
-/* ModelHub: minimal Shell command over modelhub.library (ISSUE-0001 E1,
+/* Passarela: minimal Shell command over passarela.library (ISSUE-0001 E1,
  * early CLI fixture ahead of MM10). Uses only the public API.
  *
- *   ModelHub REGISTER <alias> <path>... [ROLES=r1,r2...] [FORMATS=f1,f2...]
+ *   Passarela REGISTER <alias> <path>... [ROLES=r1,r2...] [FORMATS=f1,f2...]
  *            [MODALITY=] [LICENSE=] [PROVENANCE=]
  *
  * ROLES and FORMATS are comma lists aligned with the paths; an empty or
  * missing entry means role "other" and an inferred or unknown format.
- *   ModelHub ALIAS <alias> TO=<alias|package id> [REPLACE]
- *   ModelHub LIST
- *   ModelHub INFO <alias|package id> [HASH]
- *   ModelHub RESOLVE <alias|package id> [HASH]
- *   ModelHub VERIFY <alias|package id>
+ *   Passarela ALIAS <alias> TO=<alias|package id> [REPLACE]
+ *   Passarela LIST
+ *   Passarela INFO <alias|package id> [HASH]
+ *   Passarela RESOLVE <alias|package id> [HASH]
+ *   Passarela VERIFY <alias|package id>
  *
  * HASH verifies content integrity (rehash); VERIFY is RESOLVE HASH.
- * ROOT=<path> selects another catalog root than MODELHUB:. CTRL-C cancels
+ * ROOT=<path> selects another catalog root than PASSARELA:. CTRL-C cancels
  * hashing. Return code 0 on success, 10 when the package is unavailable,
  * modified or fails verification, 20 on other errors. */
 
@@ -22,14 +22,14 @@
 #include <exec/types.h>
 #include <proto/dos.h>
 #include <proto/exec.h>
-#include <proto/modelhub.h>
+#include <proto/passarela.h>
 #include <utility/hooks.h>
 
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
-struct Library *ModelHubBase;
+struct Library *PassarelaBase;
 
 static const char template[] =
     "ACTION/A,NAME,FILES/M,ROOT/K,ROLES/K,FORMATS/K,MODALITY/K,LICENSE/K,PROVENANCE/K,TO/K,HASH/S,REPLACE/S";
@@ -74,7 +74,7 @@ static IPTR progress_entry(struct Hook *hook, APTR object, APTR message)
 {
     (void)hook;
     (void)object;
-    (void)message; /* struct MhProgress */
+    (void)message; /* struct PasProgress */
     return (SetSignal(0, SIGBREAKF_CTRL_C) & SIGBREAKF_CTRL_C) != 0;
 }
 
@@ -82,8 +82,8 @@ static struct Hook progress_hook = {{NULL, NULL}, (HOOKFUNC)progress_entry, NULL
 
 static int fail(LONG status)
 {
-    printf("status %s\n", (const char *)MhStatusText(status));
-    return status == MH_UNAVAILABLE || status == MH_MODIFIED || status == MH_INTEGRITY ? RETURN_ERROR
+    printf("status %s\n", (const char *)PasStatusText(status));
+    return status == PAS_UNAVAILABLE || status == PAS_MODIFIED || status == PAS_INTEGRITY ? RETURN_ERROR
                                                                                     : RETURN_FAIL;
 }
 
@@ -104,7 +104,7 @@ static ULONG split_list(char *list, char **entries, ULONG count)
     return n;
 }
 
-static int do_register(struct MhCatalog *catalog, IPTR *args)
+static int do_register(struct PasCatalog *catalog, IPTR *args)
 {
     STRPTR *items = (STRPTR *)args[A_FILES];
     ULONG count = 0;
@@ -114,7 +114,7 @@ static int do_register(struct MhCatalog *catalog, IPTR *args)
         printf("REGISTER needs an alias and at least one file\n");
         return RETURN_FAIL;
     }
-    struct MhFileSpec *files = calloc(count, sizeof(*files));
+    struct PasFileSpec *files = calloc(count, sizeof(*files));
     char **roles = calloc(count, sizeof(*roles)), **formats = calloc(count, sizeof(*formats));
     char *role_list = args[A_ROLES] ? strdup((const char *)args[A_ROLES]) : NULL;
     char *format_list = args[A_FORMATS] ? strdup((const char *)args[A_FORMATS]) : NULL;
@@ -134,12 +134,12 @@ static int do_register(struct MhCatalog *catalog, IPTR *args)
             files[i].role = (CONST_STRPTR)roles[i];
             files[i].format = (CONST_STRPTR)formats[i];
         }
-        struct MhPackageSpec spec = {sizeof(spec), (CONST_STRPTR)args[A_NAME],
+        struct PasPackageSpec spec = {sizeof(spec), (CONST_STRPTR)args[A_NAME],
                                      (CONST_STRPTR)args[A_MODALITY], (CONST_STRPTR)args[A_LICENSE],
                                      (CONST_STRPTR)args[A_PROVENANCE], count, files};
-        struct MhPackageId id;
-        const LONG status = MhRegister(catalog, &spec, &progress_hook, &id);
-        if (status == MH_OK) {
+        struct PasPackageId id;
+        const LONG status = PasRegister(catalog, &spec, &progress_hook, &id);
+        if (status == PAS_OK) {
             char text[65];
             hex(id.digest, text);
             printf("registered %s %s\n", (const char *)args[A_NAME], text);
@@ -155,23 +155,23 @@ static int do_register(struct MhCatalog *catalog, IPTR *args)
     return rc;
 }
 
-static int do_alias(struct MhCatalog *catalog, IPTR *args)
+static int do_alias(struct PasCatalog *catalog, IPTR *args)
 {
     if (!args[A_NAME] || !args[A_TO]) {
         printf("ALIAS needs an alias and TO=<alias|package id>\n");
         return RETURN_FAIL;
     }
-    struct MhLease *lease;
-    LONG status = MhResolve(catalog, (CONST_STRPTR)args[A_TO], MH_RESOLVE_ANY_STATE, NULL, &lease);
-    if (status != MH_OK)
+    struct PasLease *lease;
+    LONG status = PasResolve(catalog, (CONST_STRPTR)args[A_TO], PAS_RESOLVE_ANY_STATE, NULL, &lease);
+    if (status != PAS_OK)
         return fail(status);
-    struct MhPackageInfo info = {sizeof(info)};
-    status = MhGetPackageInfo(lease, &info);
-    if (status == MH_OK)
-        status = MhSetAlias(catalog, (CONST_STRPTR)args[A_NAME], &info.id,
-                            args[A_REPLACE] ? MH_ALIAS_REPLACE : 0);
-    MhReleaseLease(lease);
-    if (status != MH_OK)
+    struct PasPackageInfo info = {sizeof(info)};
+    status = PasGetPackageInfo(lease, &info);
+    if (status == PAS_OK)
+        status = PasSetAlias(catalog, (CONST_STRPTR)args[A_NAME], &info.id,
+                            args[A_REPLACE] ? PAS_ALIAS_REPLACE : 0);
+    PasReleaseLease(lease);
+    if (status != PAS_OK)
         return fail(status);
     char text[65];
     hex(info.id.digest, text);
@@ -179,29 +179,29 @@ static int do_alias(struct MhCatalog *catalog, IPTR *args)
     return RETURN_OK;
 }
 
-static int do_list(struct MhCatalog *catalog)
+static int do_list(struct PasCatalog *catalog)
 {
-    struct MhEnumeration *list;
-    LONG status = MhEnumerate(catalog, &list);
-    if (status != MH_OK)
+    struct PasEnumeration *list;
+    LONG status = PasEnumerate(catalog, &list);
+    if (status != PAS_OK)
         return fail(status);
-    struct MhEntry entry = {sizeof(entry)};
+    struct PasEntry entry = {sizeof(entry)};
     ULONG count = 0;
-    for (ULONG i = 0; MhGetEntry(list, i, &entry) == MH_OK; ++i, ++count) {
+    for (ULONG i = 0; PasGetEntry(list, i, &entry) == PAS_OK; ++i, ++count) {
         char text[65];
         hex(entry.id.digest, text);
         printf("entry %s %s\n", entry.alias ? (const char *)entry.alias : "-", text);
     }
     printf("entries %lu\n", (unsigned long)count);
-    MhFreeEnumeration(list);
+    PasFreeEnumeration(list);
     return RETURN_OK;
 }
 
-static void print_lease(struct MhLease *lease)
+static void print_lease(struct PasLease *lease)
 {
-    struct MhPackageInfo info = {sizeof(info)};
+    struct PasPackageInfo info = {sizeof(info)};
     char text[65], when[64];
-    if (MhGetPackageInfo(lease, &info) != MH_OK)
+    if (PasGetPackageInfo(lease, &info) != PAS_OK)
         return;
     hex(info.id.digest, text);
     date_text(&info.registered, when, sizeof(when));
@@ -216,8 +216,8 @@ static void print_lease(struct MhLease *lease)
     printf("files %lu bytes %llu\n", (unsigned long)info.file_count,
            (unsigned long long)info.total_bytes);
     for (ULONG i = 0; i < info.file_count; ++i) {
-        struct MhFileInfo f = {sizeof(f)};
-        if (MhGetFileInfo(lease, i, &f) != MH_OK)
+        struct PasFileInfo f = {sizeof(f)};
+        if (PasGetFileInfo(lease, i, &f) != PAS_OK)
             break;
         hex(f.sha256, text);
         date_text(&f.last_verified, when, sizeof(when));
@@ -235,21 +235,21 @@ static void print_lease(struct MhLease *lease)
 /* Resolves with every state reported, prints it, and fails with the strict
  * verdict of the library when a file is unavailable, modified or fails
  * verification. INFO only reports. */
-static int do_resolve(struct MhCatalog *catalog, IPTR *args, ULONG flags, int report_only)
+static int do_resolve(struct PasCatalog *catalog, IPTR *args, ULONG flags, int report_only)
 {
     if (!args[A_NAME]) {
         printf("a package alias or id is required\n");
         return RETURN_FAIL;
     }
-    struct MhLease *lease;
-    LONG status = MhResolve(catalog, (CONST_STRPTR)args[A_NAME], flags | MH_RESOLVE_ANY_STATE,
+    struct PasLease *lease;
+    LONG status = PasResolve(catalog, (CONST_STRPTR)args[A_NAME], flags | PAS_RESOLVE_ANY_STATE,
                             &progress_hook, &lease);
-    if (status != MH_OK)
+    if (status != PAS_OK)
         return fail(status);
     print_lease(lease);
-    status = report_only ? MH_OK : MhGetLeaseStatus(lease);
-    MhReleaseLease(lease);
-    if (status != MH_OK)
+    status = report_only ? PAS_OK : PasGetLeaseStatus(lease);
+    PasReleaseLease(lease);
+    if (status != PAS_OK)
         return fail(status);
     printf("status %s\n", report_only ? "ok" : "resolved");
     return RETURN_OK;
@@ -260,20 +260,20 @@ int main(void)
     IPTR args[A_COUNT] = {0};
     struct RDArgs *rd = ReadArgs((CONST_STRPTR)template, args, NULL);
     if (!rd) {
-        PrintFault(IoErr(), (CONST_STRPTR) "ModelHub");
+        PrintFault(IoErr(), (CONST_STRPTR) "Passarela");
         return RETURN_FAIL;
     }
     int rc = RETURN_FAIL;
-    ModelHubBase = OpenLibrary((CONST_STRPTR)MODELHUB_NAME, 0);
-    if (!ModelHubBase) {
-        printf("cannot open %s\n", MODELHUB_NAME);
+    PassarelaBase = OpenLibrary((CONST_STRPTR)PASSARELA_NAME, 0);
+    if (!PassarelaBase) {
+        printf("cannot open %s\n", PASSARELA_NAME);
         FreeArgs(rd);
         return RETURN_FAIL;
     }
-    struct TagItem tags[] = {{MHA_Root, args[A_ROOT]}, {TAG_DONE, 0}};
-    struct MhCatalog *catalog;
-    LONG status = MhOpenCatalog(args[A_ROOT] ? tags : NULL, &catalog);
-    if (status != MH_OK) {
+    struct TagItem tags[] = {{PASA_Root, args[A_ROOT]}, {TAG_DONE, 0}};
+    struct PasCatalog *catalog;
+    LONG status = PasOpenCatalog(args[A_ROOT] ? tags : NULL, &catalog);
+    if (status != PAS_OK) {
         rc = fail(status);
     } else {
         const char *action = (const char *)args[A_ACTION];
@@ -284,16 +284,16 @@ int main(void)
         else if (!strcasecmp(action, "LIST"))
             rc = do_list(catalog);
         else if (!strcasecmp(action, "INFO"))
-            rc = do_resolve(catalog, args, args[A_HASH] ? MH_RESOLVE_VERIFY : 0, 1);
+            rc = do_resolve(catalog, args, args[A_HASH] ? PAS_RESOLVE_VERIFY : 0, 1);
         else if (!strcasecmp(action, "RESOLVE"))
-            rc = do_resolve(catalog, args, args[A_HASH] ? MH_RESOLVE_VERIFY : 0, 0);
+            rc = do_resolve(catalog, args, args[A_HASH] ? PAS_RESOLVE_VERIFY : 0, 0);
         else if (!strcasecmp(action, "VERIFY"))
-            rc = do_resolve(catalog, args, MH_RESOLVE_VERIFY, 0);
+            rc = do_resolve(catalog, args, PAS_RESOLVE_VERIFY, 0);
         else
             printf("unknown action %s\n", action);
-        MhCloseCatalog(catalog);
+        PasCloseCatalog(catalog);
     }
-    CloseLibrary(ModelHubBase);
+    CloseLibrary(PassarelaBase);
     FreeArgs(rd);
     return rc;
 }

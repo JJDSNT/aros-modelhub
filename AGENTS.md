@@ -1,6 +1,6 @@
 # Development instructions
 
-Read README, docs/architecture.md, docs/roadmap.md, docs/inference-modelhub-contract.md and AI_context/current_state.md before work. Track work in AI_context/ (active issue, bugs.md, followup.md); the roadmap in docs/ is the authority and is not changed by trackers.
+Read README, docs/architecture.md, docs/roadmap.md, docs/inference-passarela-contract.md and AI_context/current_state.md before work. Track work in AI_context/ (active issue, bugs.md, followup.md); the roadmap in docs/ is the authority and is not changed by trackers.
 
 ## AROS toolchains, SDKs and shared workspaces
 

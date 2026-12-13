@@ -1,27 +1,27 @@
-#ifndef MODELHUB_TEXTIO_H
-#define MODELHUB_TEXTIO_H
+#ifndef PASSARELA_TEXTIO_H
+#define PASSARELA_TEXTIO_H
 
 /* Internal: bounded writer and line reader shared by the formats. */
 #include "core.h"
 
-struct mh_writer {
+struct pas_writer {
     char *buffer;
     size_t capacity, length;
 };
 
-static inline void w_bytes(struct mh_writer *w, const char *text, size_t bytes)
+static inline void w_bytes(struct pas_writer *w, const char *text, size_t bytes)
 {
     for (size_t i = 0; i < bytes; ++i, ++w->length)
         if (w->buffer && w->length < w->capacity)
             w->buffer[w->length] = text[i];
 }
 
-static inline void w_text(struct mh_writer *w, const char *text)
+static inline void w_text(struct pas_writer *w, const char *text)
 {
-    w_bytes(w, text, mh_strnlen(text, (size_t)-1));
+    w_bytes(w, text, pas_strnlen(text, (size_t)-1));
 }
 
-static inline void w_u64(struct mh_writer *w, uint64_t value)
+static inline void w_u64(struct pas_writer *w, uint64_t value)
 {
     char digits[20];
     unsigned n = 0;
@@ -33,11 +33,11 @@ static inline void w_u64(struct mh_writer *w, uint64_t value)
         w_bytes(w, &digits[--n], 1);
 }
 
-static inline void w_digest(struct mh_writer *w, const uint8_t *digest)
+static inline void w_digest(struct pas_writer *w, const uint8_t *digest)
 {
-    char text[MH_DIGEST_HEX + 1];
-    mh_hex_encode(digest, text);
-    w_bytes(w, text, MH_DIGEST_HEX);
+    char text[PAS_DIGEST_HEX + 1];
+    pas_hex_encode(digest, text);
+    w_bytes(w, text, PAS_DIGEST_HEX);
 }
 
 /* Decimal without sign or superfluous leading zeros, checked for overflow. */
@@ -94,7 +94,7 @@ static inline char *split_key(char *line)
             *p = 0;
             return p + 1;
         }
-    return line + mh_strnlen(line, (size_t)-1);
+    return line + pas_strnlen(line, (size_t)-1);
 }
 
 /* Splits the next space-separated field off *rest. */

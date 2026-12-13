@@ -1,6 +1,6 @@
 #include "core.h"
 
-size_t mh_strnlen(const char *text, size_t limit)
+size_t pas_strnlen(const char *text, size_t limit)
 {
     size_t n = 0;
     while (n < limit && text[n])
@@ -8,7 +8,7 @@ size_t mh_strnlen(const char *text, size_t limit)
     return n;
 }
 
-void mh_copy(void *to, const void *from, size_t bytes)
+void pas_copy(void *to, const void *from, size_t bytes)
 {
     unsigned char *d = to;
     const unsigned char *s = from;
@@ -16,9 +16,9 @@ void mh_copy(void *to, const void *from, size_t bytes)
         *d++ = *s++;
 }
 
-int mh_digest_compare(const uint8_t *a, const uint8_t *b)
+int pas_digest_compare(const uint8_t *a, const uint8_t *b)
 {
-    for (unsigned i = 0; i < MH_DIGEST_BYTES; ++i)
+    for (unsigned i = 0; i < PAS_DIGEST_BYTES; ++i)
         if (a[i] != b[i])
             return a[i] < b[i] ? -1 : 1;
     return 0;
@@ -29,7 +29,7 @@ static unsigned char fold(unsigned char c)
     return c >= 'A' && c <= 'Z' ? (unsigned char)(c + 32) : c;
 }
 
-int mh_alias_compare(const char *a, const char *b)
+int pas_alias_compare(const char *a, const char *b)
 {
     for (;; ++a, ++b) {
         const unsigned char x = fold((unsigned char)*a), y = fold((unsigned char)*b);
@@ -40,14 +40,14 @@ int mh_alias_compare(const char *a, const char *b)
     }
 }
 
-void mh_hex_encode(const uint8_t digest[MH_DIGEST_BYTES], char text[MH_DIGEST_HEX + 1])
+void pas_hex_encode(const uint8_t digest[PAS_DIGEST_BYTES], char text[PAS_DIGEST_HEX + 1])
 {
     static const char hex[] = "0123456789abcdef";
-    for (unsigned i = 0; i < MH_DIGEST_BYTES; ++i) {
+    for (unsigned i = 0; i < PAS_DIGEST_BYTES; ++i) {
         text[2 * i] = hex[digest[i] >> 4];
         text[2 * i + 1] = hex[digest[i] & 15];
     }
-    text[MH_DIGEST_HEX] = 0;
+    text[PAS_DIGEST_HEX] = 0;
 }
 
 static int hex_value(char c)
@@ -59,11 +59,11 @@ static int hex_value(char c)
     return -1;
 }
 
-int mh_hex_decode(const char *text, size_t length, uint8_t digest[MH_DIGEST_BYTES])
+int pas_hex_decode(const char *text, size_t length, uint8_t digest[PAS_DIGEST_BYTES])
 {
-    if (length != MH_DIGEST_HEX)
+    if (length != PAS_DIGEST_HEX)
         return 0;
-    for (unsigned i = 0; i < MH_DIGEST_BYTES; ++i) {
+    for (unsigned i = 0; i < PAS_DIGEST_BYTES; ++i) {
         const int high = hex_value(text[2 * i]), low = hex_value(text[2 * i + 1]);
         if (high < 0 || low < 0)
             return 0;
@@ -72,11 +72,11 @@ int mh_hex_decode(const char *text, size_t length, uint8_t digest[MH_DIGEST_BYTE
     return 1;
 }
 
-int mh_is_digest_text(const char *text)
+int pas_is_digest_text(const char *text)
 {
-    uint8_t digest[MH_DIGEST_BYTES];
-    return text && mh_strnlen(text, MH_DIGEST_HEX + 1) == MH_DIGEST_HEX &&
-           mh_hex_decode(text, MH_DIGEST_HEX, digest);
+    uint8_t digest[PAS_DIGEST_BYTES];
+    return text && pas_strnlen(text, PAS_DIGEST_HEX + 1) == PAS_DIGEST_HEX &&
+           pas_hex_decode(text, PAS_DIGEST_HEX, digest);
 }
 
 /* Printable UTF-8: no control characters, no DEL, well-formed shortest
@@ -118,31 +118,31 @@ static int bounded_printable(const char *text, size_t maximum)
 {
     if (!text)
         return 0;
-    const size_t length = mh_strnlen(text, maximum + 1);
+    const size_t length = pas_strnlen(text, maximum + 1);
     return length && length <= maximum && printable_utf8(text, length);
 }
 
-int mh_valid_value(const char *text)
+int pas_valid_value(const char *text)
 {
-    if (!bounded_printable(text, MH_VALUE_MAX))
+    if (!bounded_printable(text, PAS_VALUE_MAX))
         return 0;
-    const size_t length = mh_strnlen(text, MH_VALUE_MAX);
+    const size_t length = pas_strnlen(text, PAS_VALUE_MAX);
     return text[0] != ' ' && text[length - 1] != ' ';
 }
 
-int mh_valid_path(const char *text)
+int pas_valid_path(const char *text)
 {
-    return bounded_printable(text, MH_PATH_MAX);
+    return bounded_printable(text, PAS_PATH_MAX);
 }
 
-int mh_valid_token(const char *text)
+int pas_valid_token(const char *text)
 {
     if (!text)
         return 0;
     size_t n = 0;
     for (; text[n]; ++n) {
         const char c = text[n];
-        if (n >= MH_TOKEN_MAX ||
+        if (n >= PAS_TOKEN_MAX ||
             !((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '_' ||
               c == '+' || c == '-'))
             return 0;
@@ -152,11 +152,11 @@ int mh_valid_token(const char *text)
 
 /* A name inside a package: one path component, portable to the AROS and
  * host file systems used for future managed storage. */
-int mh_valid_name(const char *text)
+int pas_valid_name(const char *text)
 {
-    if (!bounded_printable(text, MH_NAME_MAX))
+    if (!bounded_printable(text, PAS_NAME_MAX))
         return 0;
-    const size_t length = mh_strnlen(text, MH_NAME_MAX);
+    const size_t length = pas_strnlen(text, PAS_NAME_MAX);
     if (text[0] == ' ' || text[length - 1] == ' ' || text[length - 1] == '.')
         return 0;
     if ((length == 1 && text[0] == '.') || (length == 2 && text[0] == '.' && text[1] == '.'))
@@ -170,7 +170,7 @@ int mh_valid_name(const char *text)
     return 1;
 }
 
-int mh_valid_alias(const char *text)
+int pas_valid_alias(const char *text)
 {
     if (!text)
         return 0;
@@ -178,14 +178,14 @@ int mh_valid_alias(const char *text)
     for (; text[n]; ++n) {
         const char c = text[n];
         const int alnum = (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9');
-        if (n >= MH_ALIAS_MAX || !(alnum || (n && (c == '.' || c == '_' || c == '+' || c == '-'))))
+        if (n >= PAS_ALIAS_MAX || !(alnum || (n && (c == '.' || c == '_' || c == '+' || c == '-'))))
             return 0;
     }
     /* A package id in text form selects the package itself. */
-    return n > 0 && !mh_is_digest_text(text);
+    return n > 0 && !pas_is_digest_text(text);
 }
 
-const char *mh_infer_format(const uint8_t *head, size_t bytes)
+const char *pas_infer_format(const uint8_t *head, size_t bytes)
 {
     if (bytes >= 4 && head[0] == 'G' && head[1] == 'G' && head[2] == 'U' && head[3] == 'F')
         return "gguf";

@@ -1,16 +1,16 @@
-# ISSUE-0001 — ModelHub Express
+# ISSUE-0001 — Passarela Express
 
 Status: E1 in progress (2026-12-13); D1–D4 and D8 approved, D2 clarified
 Created: 2026-12-13
 
 ## Objective
 
-Deliver a first functional vertical increment of ModelHub, preserving its long-term roadmap and independent operation.
+Deliver a first functional vertical increment of Passarela, preserving its long-term roadmap and independent operation.
 
 ## Deliveries (in order)
 
-- E1 — Functional native modelhub.library.
-- E2 — Functional integration between ModelHub and Inference, in accordance with the existing project documentation.
+- E1 — Functional native passarela.library.
+- E2 — Functional integration between Passarela and Inference, in accordance with the existing project documentation.
 - E3 — Functional native Zune/MUI application for viewing local models.
 
 ## Planning responsibility
@@ -22,6 +22,29 @@ Before implementation, study the existing project documentation in full, includi
 Keep the first increment focused on the three functional deliveries. Downloads, import/copy/storage management, updates, removal, remote models and KITTY integration are outside this increment unless an essential prerequisite is identified and agreed. The original roadmap remains unchanged.
 
 Owner direction (2026-12-13): preserve the documented responsibilities; changes to Inference are acceptable when they make E2 functional, reusable and coherent with the architecture; introduce no permanent architectural limitation to simplify the first increment; keep implementation proportional to the three deliveries.
+
+## Identity (2026-12-13)
+
+Owner decision: the project is **Passarela**. This changes identity only; architecture, functionality and the approved decisions are unchanged.
+
+| Element | Before | Now |
+|---|---|---|
+| Project | ModelHub | Passarela |
+| Library | `modelhub.library` | `passarela.library` |
+| Repository | `aros-modelhub` | `aros-passarela` |
+| Shell command, graphical application | `ModelHub` | `Passarela` |
+| Public API | `Mh*`, `MH_*`, `MHA_Root`, `struct Mh*`, `libraries/modelhub.h`, `ModelHubBase` | `Pas*`, `PAS_*`, `PASA_Root`, `struct Pas*`, `libraries/passarela.h`, `PassarelaBase` |
+| Internal core | `mh_*` | `pas_*` |
+| Catalog assign | `MODELHUB:` | `PASSARELA:` |
+| Catalog formats | `modelhub-manifest 1`, `modelhub-index 1` | `passarela-manifest 1`, `passarela-index 1` |
+| Build and tests | `.modelhub-build/`, `mhcheck`, `MODELHUB_FIXTURE_SEED` | `.passarela-build/`, `pascheck`, `PASSARELA_FIXTURE_SEED` |
+| Integration contract | `docs/inference-modelhub-contract.md` | `docs/inference-passarela-contract.md` |
+
+Retained as stable identifiers, because sibling repositories cite them: milestones MM0–MM13, deliveries E1–E3, issue numbers and the decisions D1–D11.
+
+Consequences:
+- The manifest header is part of the package id, so package ids computed before the rename differ from those computed now. No catalog existed outside test guests.
+- The E1 evidence from before the rename keeps the old names as a historical record. It was revalidated after the rename (see E1 status).
 
 ## Investigation findings (2026-12-13)
 
@@ -47,11 +70,11 @@ Source findings, not executed tests.
 
 | # | Finding | Proposed handling |
 |---|---|---|
-| G1 | Architecture assumes immutable, content-addressed stored artifacts. Express excludes import and storage, so the files registered stay outside ModelHub control and can change. | D1, D2: identity separated from location; verification state explicit. |
+| G1 | Architecture assumes immutable, content-addressed stored artifacts. Express excludes import and storage, so the files registered stay outside Passarela control and can change. | D1, D2: identity separated from location; verification state explicit. |
 | G2 | The contract requires holding a lease "until all file use ends", but Inference does not report when a backend stops using a file. | D4: conservative rule; an Inference retention property is deferred. |
 | G3 | Contract operations 2–4 and MM7 presuppose an Inference model query. ADR 0002 keeps it possible but unimplemented. | D8: add the query to Inference. |
 | G4 | MM1 speaks of "local model identities", while architecture and Sapience research require multi-file packages. Single-file identity would be a permanent limitation. | D1: package identity covers all files from the start. |
-| G5 | The contract assigns parsing to Inference, while ModelHub must record format. Who identifies the format of a registered file is undefined. | D6: declared or magic-inferred, with evidence level; content parsing stays in Inference. |
+| G5 | The contract assigns parsing to Inference, while Passarela must record format. Who identifies the format of a registered file is undefined. | D6: declared or magic-inferred, with evidence level; content parsing stays in Inference. |
 | G6 | Architecture requires asynchronous jobs with progress and cancellation. Hashing a large local file is long-running, but Express has no transfers. | D7: synchronous operation with a progress and cancel hook, wrappable by a later job API. |
 | G7 | The roadmap places the CLI at MM10 and the GUI at MM11. Express needs registration before MM10 and pulls a viewing subset of MM11 forward. The roadmap allows early CLI fixtures. | D9 |
 | G8 | E2 needs Inference changes, but the next Inference increment is already scheduled (ISSUE-0026, build system). | Owner scheduling decision. |
@@ -65,7 +88,7 @@ Owner review (2026-12-13):
 - D1–D4 and D8 approved. D5–D7 and D9–D11 are followed as recorded.
 - D2 clarified: keep the quick availability and change check distinct from cryptographic integrity verification (see D2).
 - The MIT license is confirmed.
-- aros-inference ISSUE-0026 remains that project's next increment. The Inference changes required by E2 belong to ModelHub Express and do not wait for it.
+- aros-inference ISSUE-0026 remains that project's next increment. The Inference changes required by E2 belong to Passarela Express and do not wait for it.
 
 ### D1 (A) — Identity model
 
@@ -109,7 +132,7 @@ Rejected:
 ### D3 (A) — Persistence
 
 Catalog root:
-- The default root is the logical assign `MODELHUB:`, which will also hold the future content store.
+- The default root is the logical assign `PASSARELA:`, which will also hold the future content store.
 - A catalog-open tag can override it, for tests and future volumes.
 - The library never creates assigns. A missing root is a clear error.
 
@@ -144,7 +167,7 @@ Rejected:
 
 ### D5 — SHA-256
 
-- Use mbedcrypto 3.6.7 from the SDK through an internal `mh_sha256` interface. This is the same library that MM0/MM4 TLS will use.
+- Use mbedcrypto 3.6.7 from the SDK through an internal `pas_sha256` interface. This is the same library that MM0/MM4 TLS will use.
 - MM0 slice checks:
   - library linkage without per-opener C runtime state, avoiding or replacing `platform_util.o`;
   - FIPS 180-4 vectors;
@@ -166,7 +189,7 @@ File fields:
 
 Every value carries an evidence level: `declared`, `inferred` or `unknown`. Format is either declared or inferred from container magic only (GGUF v3; the ORT flatbuffer identifier); everything else is `unknown`.
 
-ModelHub does not parse model content. Descriptive metadata such as architecture and parameter count comes from Inference through E2 and is not persisted in Express. There is no universal schema before fixtures justify one.
+Passarela does not parse model content. Descriptive metadata such as architecture and parameter count comes from Inference through E2 and is not persisted in Express. There is no universal schema before fixtures justify one.
 
 ### D7 — Library API and implementation rules
 
@@ -188,9 +211,9 @@ ModelHub does not parse model content. Descriptive metadata such as architecture
      - an advisory verdict against the memory available now, with a timestamp.
    - The query never loads a model or allocates weights.
    - Implemented for llama.cpp, reusing `read_metadata` and `estimate`, and for ORT. Other backends report `unknown`.
-2. **In modelhub.library**, an optional Inference adapter:
+2. **In passarela.library**, an optional Inference adapter:
    - opens inference.library only when an assessment is requested;
-   - maps ModelHub formats to `INF_FORMAT_*`;
+   - maps Passarela formats to `INF_FORMAT_*`;
    - returns an engine-tagged assessment with evidence: library version, backend, profile and time;
    - reports `unavailable` when Inference is absent;
    - persists nothing in Express (contract operation 6 is deferred).
@@ -198,15 +221,15 @@ ModelHub does not parse model content. Descriptive metadata such as architecture
 
 Rejected:
 - Resolve and load only, without an Inference change: it works, but leaves compatibility and MM7 empty.
-- ModelHub parsing GGUF/ORT itself: it violates Inference's authority.
-- A reverse dependency, with Inference opening ModelHub: forbidden by ADR 0002.
+- Passarela parsing GGUF/ORT itself: it violates Inference's authority.
+- A reverse dependency, with Inference opening Passarela: forbidden by ADR 0002.
 
 The Inference change needs its own Inference issue, and a scheduling decision relative to ISSUE-0026.
 
 ### D9 — Tools
 
-- **CLI fixture**: a minimal Shell `ModelHub` command (REGISTER, ALIAS, LIST, INFO, RESOLVE, VERIFY, ASSESS), as the roadmap allows ahead of MM10. It is not MM10 completion.
-- **E3 application**: a Zune `ModelHub` app showing a list, details, status and refresh, with compatibility on demand when the adapter is available.
+- **CLI fixture**: a minimal Shell `Passarela` command (REGISTER, ALIAS, LIST, INFO, RESOLVE, VERIFY, ASSESS), as the roadmap allows ahead of MM10. It is not MM10 completion.
+- **E3 application**: a Zune `Passarela` app showing a list, details, status and refresh, with compatibility on demand when the adapter is available.
 - Both use only the public API.
 
 ### D10 — Build and tests
@@ -214,7 +237,7 @@ The Inference change needs its own Inference issue, and a scheduling decision re
 - Makefile plus a small driver following the aros-inference pattern.
 - `AROS_SDK` defaults to the current pair.
 - genmodule is built from an AROS archive pinned to the pair revision `37ec9a91d0` and locked by SHA-256.
-- Builds are staged in the ignored `.modelhub-build/`.
+- Builds are staged in the ignored `.passarela-build/`.
 - Host unit tests (ASan/UBSan) cover the portable core.
 - AROS checks run on private guest copies; the GUI checks use `xvfb-run -a`.
 - Fixtures are acquired by hash from the locks of aros-inference.
@@ -228,7 +251,7 @@ The Inference change needs its own Inference issue, and a scheduling decision re
 
 ## Plan per delivery
 
-### E1 — modelhub.library
+### E1 — passarela.library
 
 Roadmap points:
 - MM0 slice: SHA-256, dos64 file operations, genmodule build, bounded I/O; no HTTP/TLS.
@@ -267,7 +290,7 @@ Acceptance:
   - expunge is refused while a lease is open;
   - two processes registering and resolving concurrently stay consistent.
 
-### E2 — ModelHub × Inference
+### E2 — Passarela × Inference
 
 Roadmap points:
 - contract operations 2–5 (partial);
@@ -284,7 +307,7 @@ Acceptance:
   - the ORT estimate is reported;
   - low memory yields an "insufficient" verdict with an unchanged estimate;
   - existing Inference regressions pass unchanged.
-- ModelHub:
+- Passarela:
   - assessing by alias reports `supported` with evidence;
   - without inference.library the assessment reports `unavailable`, and all E1 checks still pass.
 - End to end:
@@ -300,7 +323,7 @@ Acceptance:
 - The application lists the E1 fixture catalog through the API: name, format, modality, size and status.
 - Details show files, roles, digests, license and provenance.
 - `modified` and `missing` states are visible.
-- An empty catalog and a missing `MODELHUB:` show a clear message.
+- An empty catalog and a missing `PASSARELA:` show a clear message.
 - Refresh shows packages registered by the CLI.
 - On quit no lease remains and the library can be expunged.
 - Evidence: screenshots and a log marker under `xvfb-run -a`. Compatibility is shown on demand when Inference is present.
@@ -316,6 +339,7 @@ Demonstrate each delivery with real functional evidence and relevant regression 
 ## Progress
 
 - 2026-12-13: decisions approved; E1 step 1 started.
+- 2026-12-13: project renamed to Passarela (see Identity); E1 revalidated in full after the rename.
 - 2026-12-13: E1 implemented and qualified on hosted x86_64, with one acceptance item blocked by the platform (see E1 status). Implementation commit `5ee4339`; evidence produced from the clean tree at `d3d9166`.
 
 ## E1 status (2026-12-13)
@@ -335,23 +359,23 @@ Acceptance:
 | Check | Result |
 |---|---|
 | Host: SHA-256 vectors; stable canonical manifest; rejection of malformed, oversized, duplicate, traversal and absolute names, CR/NUL, overflow and unknown version; unknown keys tolerated | pass; a mutation check showed the tests catch injected defects |
-| SHA-256 vectors on the SDK mbedcrypto, inside AROS | pass (mhcheck) |
+| SHA-256 vectors on the SDK mbedcrypto, inside AROS | pass (pascheck) |
 | SmolLM (1 file), Piper (2), JVscribe (2) registered; digests equal Linux `sha256sum`; alias, list, resolve | pass |
 | Catalog persists across guest reboots (identical LIST) | pass |
 | Corrupted or truncated newest index generation: previous one used; next write supersedes it | pass |
-| Newer index version: neither bypassed nor overwritten (`MH_UNSUPPORTED`) | pass |
+| Newer index version: neither bypassed nor overwritten (`PAS_UNSUPPORTED`) | pass |
 | Truncated manifest, or another package's manifest under the name: rejected; re-registering republishes | pass |
 | Quick check: `modified` on a size or date change, `missing` when deleted, `offline` for an unmounted volume, without a requester | pass |
-| D2: same size, same date, other content: quick check `unchanged`; verification `mismatch`, recorded; restored content verifies again and resets the baseline (mhcheck and the real Piper config) | pass |
+| D2: same size, same date, other content: quick check `unchanged`; verification `mismatch`, recorded; restored content verifies again and resets the baseline (pascheck and the real Piper config) | pass |
 | Cancelling during hashing leaves the catalog unchanged; a failed index write keeps the previous generation; stale manifest temporaries removed | pass |
 | Leases survive alias replacement; expunge refused while a lease is open, allowed after release | pass |
 | Two processes registering concurrently (16 packages) stay consistent | pass |
-| File over 4 GiB sized and hashed on a capable volume | **not qualified**: the hosted volume is not large-file capable ([BUG-0001](../bugs.md)). The library refuses such a file explicitly (`MH_LARGE_FILE`) and records nothing; checked with a 5 GiB sparse file |
+| File over 4 GiB sized and hashed on a capable volume | **not qualified**: the hosted volume is not large-file capable ([BUG-0001](../bugs.md)). The library refuses such a file explicitly (`PAS_LARGE_FILE`) and records nothing; checked with a 5 GiB sparse file |
 | Disk full during an index write | not tested; covered only by the open-failure injection |
 
 Implementation notes:
 - The CLI uses AmigaDOS argument style: `REGISTER <alias> <path>... ROLES=… FORMATS=…`, since `ReadArgs` splits items at `=`. Its integrity switch is `HASH`, because a `VERIFY` switch captured the `VERIFY` action.
-- `MhGetLeaseStatus` was added so that clients can resolve with `MH_RESOLVE_ANY_STATE`, show the states of that operation and still obtain the library's strict verdict without hashing twice.
+- `PasGetLeaseStatus` was added so that clients can resolve with `PAS_RESOLVE_ANY_STATE`, show the states of that operation and still obtain the library's strict verdict without hashing twice.
 - The quick check depends on the file system's timestamp resolution: one second on the hosted emul-handler. A same-size rewrite within that resolution is visible only to verification, consistent with D2.
 - AROS reports a missing volume and a missing file with the same error (205). `offline` is therefore decided from the DOS list.
 - Stale temporaries are removed at the next catalog write rather than at open, so read-only use (E3) never modifies the catalog. This is a deviation from the D3 wording.
@@ -359,4 +383,4 @@ Implementation notes:
 ## Next action
 
 - Owner review: accept E1 with the large-file item open until a large-file-capable volume exists for the hosted target, or ask for that volume first.
-- Then E2: the Inference model query (aros-inference, its own issue), followed by the optional ModelHub adapter and the consumer path.
+- Then E2: the Inference model query (aros-inference, its own issue), followed by the optional Passarela adapter and the consumer path.
