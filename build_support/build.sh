@@ -86,6 +86,9 @@ client() {
     "$cc" --sysroot="$dev" $flags $warnings -Wno-missing-field-initializers -I"$inc" -I"$dev/include" -L"$dev/lib" "$@"
 }
 client "$root/src/cli/passarela.c" -o "$stage/C/Passarela"
+# E3: native Zune/MUI viewer.
+mkdir -p "$stage/Tools"
+client "$root/src/gui/passarela_gui.c" -o "$stage/Tools/Passarela"
 # Consumer path helper: Developer/include/passarela/inference.h, -lpasinference.
 mkdir -p "$inc/passarela" "$stage/Developer/lib"
 cp "$root/include/passarela/inference.h" "$inc/passarela/"

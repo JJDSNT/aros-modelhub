@@ -343,6 +343,7 @@ Demonstrate each delivery with real functional evidence and relevant regression 
 - 2026-12-13: E1 implemented and qualified on hosted x86_64, with one acceptance item blocked by the platform (see E1 status). Implementation commit `5ee4339`; evidence produced from the clean tree at `d3d9166`.
 - 2026-12-13: owner accepted proceeding to E2. E2 implemented and functionally qualified on hosted x86_64; the integrated reuse of a resident inference.library is a known limitation of aros-inference (see E2 status).
 - 2026-12-13: E2 consolidated from the clean tree `9ee7f67` (14/14 plus the KNOWN limitation; E1 33/33). Owner set the ISSUE-0029 fix as the priority before E3 qualification.
+- 2026-12-13: E3 implementation started in parallel with the ISSUE-0029 fix: `src/gui/passarela_gui.c` (`SYS:Tools/Passarela`), list, details, refresh and on-demand assessment; first screenshot in `evidence/e3/2026-12-13-first-screenshot/`. Not qualified.
 
 ## E1 status (2026-12-13)
 

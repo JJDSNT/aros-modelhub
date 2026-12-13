@@ -1,0 +1,480 @@
+/* Passarela: native Zune/MUI viewer of the local model catalog (E3).
+ *
+ * Lists the packages of the catalog through passarela.library (name,
+ * format, modality, size, status), shows the details of the selected one
+ * (files, roles, digests, license, provenance, quick-check states) and,
+ * on demand, the engine's assessment (PasAssess: compatibility and
+ * resource estimate, when inference.library is present). It reads only:
+ * every lease is released as soon as its data is copied, so nothing is held
+ * between actions or on quit.
+ *
+ * Usage: Passarela [SELECT=<alias|id>] [ASSESS]
+ *   SELECT  selects that package after the first refresh
+ *   ASSESS  assesses the selected package after the first refresh */
+#include <stdarg.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include <dos/dos.h>
+#include <exec/memory.h>
+#include <libraries/mui.h>
+#include <libraries/passarela.h>
+#include <proto/dos.h>
+#include <proto/exec.h>
+#include <proto/intuition.h>
+#include <proto/muimaster.h>
+#include <proto/passarela.h>
+#include <proto/utility.h>
+
+struct Library *PassarelaBase;
+
+static const char version[] __attribute__((used)) = "$VER: Passarela 0.3 (13.12.2026)";
+
+#define ID_REFRESH 1
+#define ID_ASSESS 2
+#define ID_SELECT 3
+
+struct Row {
+    char name[72];
+    char format[48];
+    char modality[32];
+    char size[24];
+    char status[24];
+    char key[72];   /* what PasResolve takes: alias, else the hex id */
+    char *details;  /* details text, AllocVec'd */
+};
+
+static struct Row *rows;
+static ULONG row_count;
+
+static Object *app, *window, *list, *details, *message, *refresh_button, *assess_button;
+
+/* ---- text helpers ---- */
+
+struct Text {
+    char *data;
+    size_t used, capacity;
+};
+
+static void text_add(struct Text *t, const char *format, ...)
+{
+    va_list args;
+    for (;;) {
+        size_t room = t->capacity - t->used;
+        va_start(args, format);
+        int n = t->data ? vsnprintf(t->data + t->used, room, format, args) : -1;
+        va_end(args);
+        if (n >= 0 && (size_t)n < room) {
+            t->used += (size_t)n;
+            return;
+        }
+        size_t capacity = t->capacity ? t->capacity * 2 : 4096;
+        while (n >= 0 && capacity - t->used <= (size_t)n)
+            capacity *= 2;
+        char *data = AllocVec(capacity, MEMF_ANY);
+        if (!data)
+            return;
+        if (t->data) {
+            memcpy(data, t->data, t->used + 1);
+            FreeVec(t->data);
+        } else {
+            data[0] = 0;
+        }
+        t->data = data;
+        t->capacity = capacity;
+    }
+}
+
+static void hex(const UBYTE *digest, char *out)
+{
+    static const char digits[] = "0123456789abcdef";
+    for (int i = 0; i < 32; ++i) {
+        out[2 * i] = digits[digest[i] >> 4];
+        out[2 * i + 1] = digits[digest[i] & 15];
+    }
+    out[64] = 0;
+}
+
+static void size_text(UQUAD bytes, char *out, size_t size)
+{
+    if (bytes >= 1024ULL * 1024 * 1024)
+        snprintf(out, size, "%.2f GiB", bytes / (1024.0 * 1024 * 1024));
+    else if (bytes >= 1024 * 1024)
+        snprintf(out, size, "%.1f MiB", bytes / (1024.0 * 1024));
+    else if (bytes >= 1024)
+        snprintf(out, size, "%.1f KiB", bytes / 1024.0);
+    else
+        snprintf(out, size, "%llu B", (unsigned long long)bytes);
+}
+
+static const char *s(CONST_STRPTR value)
+{
+    return value ? (const char *)value : "-";
+}
+
+static const char *const evidence_names[] = {"unknown", "declared", "inferred"};
+static const char *const availability_names[] = {"unchecked", "unchanged", "modified", "missing", "offline"};
+static const char *const integrity_names[] = {"unverified", "verified", "mismatch"};
+static const char *const assess_names[] = {"unavailable", "supported", "unsupported", "unknown"};
+static const char *const verdict_names[] = {"unknown", "fits", "insufficient memory", "busy"};
+
+static const char *name_of(const char *const *names, ULONG count, ULONG value)
+{
+    return value < count ? names[value] : "?";
+}
+
+/* ---- catalog ---- */
+
+static void free_rows(void)
+{
+    for (ULONG i = 0; i < row_count; ++i)
+        FreeVec(rows[i].details);
+    FreeVec(rows);
+    rows = NULL;
+    row_count = 0;
+}
+
+/* Fills a row from a lease. The status is the worst quick-check state of
+ * the package's files; the strict verdict of the library is shown too. */
+static void describe(struct PasLease *lease, struct Row *row)
+{
+    struct PasPackageInfo info = {sizeof(info)};
+    struct Text t = {0};
+    char digest[65], amount[24];
+    ULONG worst = PAS_AVAIL_UNCHANGED;
+
+    if (PasGetPackageInfo(lease, &info) != PAS_OK) {
+        strcpy(row->status, "unreadable");
+        return;
+    }
+    snprintf(row->modality, sizeof(row->modality), "%s", s(info.modality));
+    size_text(info.total_bytes, row->size, sizeof(row->size));
+    hex(info.id.digest, digest);
+
+    text_add(&t, "\33b%s\33n\n", row->name);
+    text_add(&t, "Package id: %s\n", digest);
+    text_add(&t, "Modality: %s (%s)\n", s(info.modality), name_of(evidence_names, 3, info.modality_evidence));
+    text_add(&t, "License: %s (%s)\n", s(info.license), name_of(evidence_names, 3, info.license_evidence));
+    text_add(&t, "Provenance: %s\n", s(info.provenance));
+    text_add(&t, "Source: %s\n", s(info.source));
+    text_add(&t, "Files: %lu, %llu bytes\n", (unsigned long)info.file_count,
+             (unsigned long long)info.total_bytes);
+
+    row->format[0] = 0;
+    for (ULONG i = 0; i < info.file_count; ++i) {
+        struct PasFileInfo f = {sizeof(f)};
+        if (PasGetFileInfo(lease, i, &f) != PAS_OK)
+            break;
+        hex(f.sha256, digest);
+        size_text(f.bytes, amount, sizeof(amount));
+        text_add(&t, "\n\33b%lu. %s\33n\n", (unsigned long)i + 1, s(f.name));
+        text_add(&t, "   Role: %s   Format: %s (%s)   Size: %s\n", s(f.role), s(f.format),
+                 name_of(evidence_names, 3, f.format_evidence), amount);
+        text_add(&t, "   SHA-256: %s\n", digest);
+        text_add(&t, "   Path: %s\n", s(f.path));
+        text_add(&t, "   State: %s   Integrity: %s (last: %s)\n",
+                 name_of(availability_names, 5, f.availability),
+                 name_of(integrity_names, 3, f.integrity),
+                 name_of(integrity_names, 3, f.last_integrity));
+        if (f.format && !strstr(row->format, (const char *)f.format)) {
+            size_t used = strlen(row->format);
+            snprintf(row->format + used, sizeof(row->format) - used, "%s%s",
+                     used ? ", " : "", (const char *)f.format);
+        }
+        if (f.availability == PAS_AVAIL_MISSING || f.availability == PAS_AVAIL_OFFLINE)
+            worst = f.availability;
+        else if (f.availability == PAS_AVAIL_MODIFIED && worst == PAS_AVAIL_UNCHANGED)
+            worst = PAS_AVAIL_MODIFIED;
+    }
+    if (worst == PAS_AVAIL_UNCHANGED)
+        strcpy(row->status, "available");
+    else
+        snprintf(row->status, sizeof(row->status), "%s", name_of(availability_names, 5, worst));
+    text_add(&t, "\nLibrary verdict: %s\n", (const char *)PasStatusText(PasGetLeaseStatus(lease)));
+    row->details = t.data;
+}
+
+static void show_message(const char *text)
+{
+    set(message, MUIA_Text_Contents, (IPTR)text);
+}
+
+static void refresh(void)
+{
+    struct PasCatalog *catalog;
+    struct PasEnumeration *enumeration;
+    static char line[160];
+
+    set(list, MUIA_List_Quiet, TRUE);
+    DoMethod(list, MUIM_List_Clear);
+    set(details, MUIA_Floattext_Text, (IPTR)"");
+    free_rows();
+
+    LONG status = PasOpenCatalog(NULL, &catalog);
+    if (status == PAS_UNAVAILABLE) {
+        show_message("\33cNo catalog: the PASSARELA: assign is not available.");
+        set(list, MUIA_List_Quiet, FALSE);
+        return;
+    }
+    if (status != PAS_OK) {
+        snprintf(line, sizeof(line), "\33cThe catalog cannot be opened: %s.",
+                 (const char *)PasStatusText(status));
+        show_message(line);
+        set(list, MUIA_List_Quiet, FALSE);
+        return;
+    }
+    status = PasEnumerate(catalog, &enumeration);
+    if (status == PAS_OK) {
+        struct PasEntry entry = {sizeof(entry)};
+        ULONG count = 0;
+        while (PasGetEntry(enumeration, count, &entry) == PAS_OK)
+            ++count;
+        rows = count ? AllocVec(sizeof(*rows) * count, MEMF_ANY | MEMF_CLEAR) : NULL;
+        for (ULONG i = 0; rows && i < count && PasGetEntry(enumeration, i, &entry) == PAS_OK; ++i) {
+            struct Row *row = &rows[row_count++];
+            char digest[65];
+            hex(entry.id.digest, digest);
+            snprintf(row->key, sizeof(row->key), "%s", entry.alias ? (const char *)entry.alias : digest);
+            snprintf(row->name, sizeof(row->name), "%s",
+                     entry.alias ? (const char *)entry.alias : digest);
+            if (!entry.alias)
+                row->name[12] = 0;
+            struct PasLease *lease;
+            LONG resolved = PasResolve(catalog, (CONST_STRPTR)row->key, PAS_RESOLVE_ANY_STATE, NULL, &lease);
+            if (resolved == PAS_OK) {
+                describe(lease, row);
+                PasReleaseLease(lease);
+            } else {
+                snprintf(row->status, sizeof(row->status), "%s", (const char *)PasStatusText(resolved));
+            }
+            DoMethod(list, MUIM_List_InsertSingle, (IPTR)row, MUIV_List_Insert_Bottom);
+        }
+        PasFreeEnumeration(enumeration);
+        if (row_count == 0)
+            show_message("\33cThe catalog is empty. Register packages with the Passarela command.");
+        else {
+            snprintf(line, sizeof(line), "\33c%lu package%s in PASSARELA:", (unsigned long)row_count,
+                     row_count == 1 ? "" : "s");
+            show_message(line);
+        }
+    } else {
+        snprintf(line, sizeof(line), "\33cThe catalog cannot be listed: %s.", (const char *)PasStatusText(status));
+        show_message(line);
+    }
+    PasCloseCatalog(catalog);
+    set(list, MUIA_List_Quiet, FALSE);
+}
+
+static struct Row *selected(void)
+{
+    struct Row *row = NULL;
+    DoMethod(list, MUIM_List_GetEntry, MUIV_List_GetEntry_Active, (IPTR)&row);
+    return row;
+}
+
+static void show_selected(void)
+{
+    struct Row *row = selected();
+    set(details, MUIA_Floattext_Text, (IPTR)(row && row->details ? row->details : ""));
+    set(assess_button, MUIA_Disabled, row == NULL);
+}
+
+/* Asks the engine about every file of the selected package and appends
+ * the answers to its details. */
+static void assess(void)
+{
+    struct Row *row = selected();
+    struct PasCatalog *catalog;
+    if (!row || PasOpenCatalog(NULL, &catalog) != PAS_OK)
+        return;
+    set(app, MUIA_Application_Sleep, TRUE);
+    struct PasLease *lease;
+    struct Text t = {0};
+    text_add(&t, "%s", row->details ? row->details : "");
+    if (PasResolve(catalog, (CONST_STRPTR)row->key, PAS_RESOLVE_ANY_STATE, NULL, &lease) == PAS_OK) {
+        struct PasPackageInfo info = {sizeof(info)};
+        PasGetPackageInfo(lease, &info);
+        text_add(&t, "\n\33bCompatibility\33n\n");
+        for (ULONG i = 0; i < info.file_count; ++i) {
+            struct PasFileInfo f = {sizeof(f)};
+            struct PasAssessment a = {sizeof(a)};
+            PasGetFileInfo(lease, i, &f);
+            LONG status = PasAssess(lease, i, NULL, &a);
+            if (status != PAS_OK) {
+                text_add(&t, "%s: %s\n", s(f.name), (const char *)PasStatusText(status));
+                continue;
+            }
+            text_add(&t, "%s: \33b%s\33n, %s\n", s(f.name), name_of(assess_names, 4, a.result), s(a.reason));
+            if (a.engine)
+                text_add(&t, "   Engine: %s %u.%u, %s%s%s\n", s(a.engine), a.engine_version,
+                         a.engine_revision, s(a.backend), a.profile ? " " : "", a.profile ? (const char *)a.profile : "");
+            if (a.flags & PAS_ASSESSED_METADATA)
+                text_add(&t, "   Model: %s, %lu layers, embedding %lu, %lu heads (%lu KV), vocabulary %llu\n",
+                         a.architecture, (unsigned long)a.layers, (unsigned long)a.embedding,
+                         (unsigned long)a.heads, (unsigned long)a.kv_heads, (unsigned long long)a.vocabulary);
+            if (a.flags & PAS_ASSESSED_ESTIMATE) {
+                char model[24], session[24];
+                size_text(a.model_bytes, model, sizeof(model));
+                size_text(a.session_bytes, session, sizeof(session));
+                text_add(&t, "   Estimate: model %s, session %s", model, session);
+                if (a.context_length)
+                    text_add(&t, " at context %lu", (unsigned long)a.context_length);
+                text_add(&t, "\n");
+            }
+            if (a.flags & PAS_ASSESSED_CONDITION) {
+                char available[24];
+                size_text(a.available_bytes, available, sizeof(available));
+                text_add(&t, "   Now: %s free, verdict \33b%s\33n\n", available, name_of(verdict_names, 4, a.verdict));
+            }
+        }
+        PasReleaseLease(lease);
+    }
+    PasCloseCatalog(catalog);
+    if (t.data) {
+        FreeVec(row->details);
+        row->details = t.data;
+    }
+    show_selected();
+    set(app, MUIA_Application_Sleep, FALSE);
+}
+
+/* ---- list display ---- */
+
+/* MUIA_List_DisplayHook: object is the column array, message the entry
+ * (NULL for the title row). */
+static IPTR display_function(struct Hook *hook, APTR object, APTR message)
+{
+    char **columns = object;
+    struct Row *row = message;
+    (void)hook;
+    if (!row) {
+        columns[0] = "\33bName";
+        columns[1] = "\33bFormat";
+        columns[2] = "\33bModality";
+        columns[3] = "\33bSize";
+        columns[4] = "\33bStatus";
+    } else {
+        columns[0] = row->name;
+        columns[1] = row->format[0] ? row->format : "-";
+        columns[2] = row->modality[0] ? row->modality : "-";
+        columns[3] = row->size[0] ? row->size : "-";
+        columns[4] = row->status;
+    }
+    return 0;
+}
+
+static struct Hook display_hook = {{NULL, NULL}, (HOOKFUNC)display_function, NULL, NULL};
+
+int main(void)
+{
+    IPTR args[2] = {0, 0};
+    struct RDArgs *rd = ReadArgs((CONST_STRPTR)"SELECT/K,ASSESS/S", args, NULL);
+    if (!rd) {
+        PrintFault(IoErr(), (CONST_STRPTR)"Passarela");
+        return RETURN_FAIL;
+    }
+    PassarelaBase = OpenLibrary((CONST_STRPTR)PASSARELA_NAME, 0);
+    if (!PassarelaBase) {
+        PutStr((CONST_STRPTR)"Passarela: passarela.library is not available\n");
+        FreeArgs(rd);
+        return RETURN_FAIL;
+    }
+
+    app = ApplicationObject,
+        MUIA_Application_Title, (IPTR)"Passarela",
+        MUIA_Application_Version, (IPTR)version,
+        MUIA_Application_Description, (IPTR)"Local model catalog",
+        MUIA_Application_Base, (IPTR)"PASSARELA",
+        SubWindow, window = WindowObject,
+            MUIA_Window_Title, (IPTR)"Passarela - local models",
+            MUIA_Window_ID, MAKE_ID('P', 'A', 'S', '1'),
+            MUIA_Window_Width, MUIV_Window_Width_Visible(80),
+            MUIA_Window_Height, MUIV_Window_Height_Visible(80),
+            WindowContents, VGroup,
+                Child, message = TextObject,
+                    TextFrame,
+                    MUIA_Background, MUII_TextBack,
+                    MUIA_Text_Contents, (IPTR)"",
+                End,
+                Child, ListviewObject,
+                    MUIA_Weight, 40,
+                    MUIA_Listview_List, list = ListObject,
+                        InputListFrame,
+                        MUIA_List_Title, TRUE,
+                        MUIA_List_Format, (IPTR)"BAR,BAR,BAR,P=\33r BAR,",
+                        MUIA_List_DisplayHook, (IPTR)&display_hook,
+                    End,
+                End,
+                Child, ListviewObject,
+                    MUIA_Weight, 60,
+                    MUIA_Listview_Input, FALSE,
+                    MUIA_Listview_List, details = FloattextObject,
+                        ReadListFrame,
+                        MUIA_Floattext_Text, (IPTR)"",
+                    End,
+                End,
+                Child, HGroup,
+                    Child, refresh_button = SimpleButton("_Refresh"),
+                    Child, assess_button = SimpleButton("_Assess compatibility"),
+                End,
+            End,
+        End,
+    End;
+
+    if (!app) {
+        PutStr((CONST_STRPTR)"Passarela: the window cannot be created\n");
+        CloseLibrary(PassarelaBase);
+        FreeArgs(rd);
+        return RETURN_FAIL;
+    }
+
+    DoMethod(window, MUIM_Notify, MUIA_Window_CloseRequest, TRUE, (IPTR)app, 2,
+             MUIM_Application_ReturnID, MUIV_Application_ReturnID_Quit);
+    DoMethod(refresh_button, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
+             MUIM_Application_ReturnID, ID_REFRESH);
+    DoMethod(assess_button, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
+             MUIM_Application_ReturnID, ID_ASSESS);
+    DoMethod(list, MUIM_Notify, MUIA_List_Active, MUIV_EveryTime, (IPTR)app, 2,
+             MUIM_Application_ReturnID, ID_SELECT);
+    set(assess_button, MUIA_Disabled, TRUE);
+
+    set(window, MUIA_Window_Open, TRUE);
+    refresh();
+    if (args[0]) {
+        for (ULONG i = 0; i < row_count; ++i)
+            if (!strcmp(rows[i].key, (const char *)args[0]) || !strcmp(rows[i].name, (const char *)args[0]))
+                set(list, MUIA_List_Active, i);
+        show_selected();
+        if (args[1])
+            assess();
+    }
+    PutStr((CONST_STRPTR)"E3 WINDOW OPEN\n");
+    Flush(Output());
+
+    ULONG signals = 0;
+    for (;;) {
+        IPTR id = DoMethod(app, MUIM_Application_NewInput, (IPTR)&signals);
+        if (id == (IPTR)MUIV_Application_ReturnID_Quit)
+            break;
+        if (id == ID_REFRESH)
+            refresh();
+        else if (id == ID_ASSESS)
+            assess();
+        else if (id == ID_SELECT)
+            show_selected();
+        if (signals) {
+            signals = Wait(signals | SIGBREAKF_CTRL_C);
+            if (signals & SIGBREAKF_CTRL_C)
+                break;
+        }
+    }
+
+    set(window, MUIA_Window_Open, FALSE);
+    MUI_DisposeObject(app);
+    free_rows();
+    CloseLibrary(PassarelaBase);
+    FreeArgs(rd);
+    PutStr((CONST_STRPTR)"E3 QUIT CLEAN\n");
+    return RETURN_OK;
+}

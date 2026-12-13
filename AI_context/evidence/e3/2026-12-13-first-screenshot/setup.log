@@ -1,0 +1,13 @@
+> MakeDir SYS:Passarela
+rc=0
+> Assign PASSARELA: SYS:Passarela
+rc=0
+> Passarela REGISTER smollm SYS:Models/e4-model.gguf ROLES=weights MODALITY=language LICENSE=Apache-2.0 PROVENANCE=HuggingFaceTB SmolLM2 135M (aros-inference E4 fixture)
+registered smollm 89989af92374868e52a1859371f592cc31f9b716f4bb94f509f0f6b973b1fe81
+rc=0
+> Passarela REGISTER piper SYS:Models/faber.ort SYS:Models/pt_BR-faber-medium.onnx.json ROLES=weights,config MODALITY=speech-synthesis LICENSE=MIT
+registered piper 1611277719cf12b7cafdfeb268a2f7ebbecc38417b01491fc9f4ee162f77adb2
+rc=0
+> Passarela REGISTER gpt2 SYS:Models/gpt2.gguf ROLES=weights
+registered gpt2 80175301d1690d50868a65163231fe95b0a0d7d98aee3b6b1e5589487f88bb3d
+rc=0
