@@ -1,0 +1,49 @@
+pair /home/jaime/aros-sdk/hosted-x86_64/2026-12-12-37ec9a91d0-image
+kernel 8e76fe85608f499966496d43ce699b38c297526069135f8beea43871628c8596
+pair /home/jaime/aros-sdk/hosted-x86_64/2026-12-12-37ec9a91d0-image
+pair.json 6cf744f690fbbd3fbb23975e3720b44bec88a470f9f188c0a778cf60fb084272
+genmodule 641a9cda812a38a47ead7a76b5a2a224b413419ca30f415d0fd091962662f981
+source b30da1d
+e1256704ccdce8cb702fb2c8213f010bcb58a100ee036855523f9081ae6a39f6  ./C/Passarela
+0140252ee2395333c2ea605295d7a55225259bdb08f84e0b84ae42a887dc3e8b  ./C/pascheck
+b289a0ce9f799d89ffb01c1a8a0984cf405bfacc747b42445d6bfac7ff081814  ./Developer/include/clib/passarela_protos.h
+c1d604a360cc769b54daf8f2403b22b935d5060c8b86ccb681770a982b1e0505  ./Developer/include/defines/passarela.h
+570d5666ac260f581f583833f91df41da7449fbe6dd711613b04f05c68146ae8  ./Developer/include/defines/passarela_LVO.h
+fff0369d67b3fe00521887525fb2991abbbe0f5085df15fc190982d43d61dadb  ./Developer/include/inline/passarela.h
+f279775193f1fe6efb64e0249360947d7301b5f5c1db2f59445f03bfd40e2244  ./Developer/include/libraries/passarela.h
+c01f5bb3ccf6dd9e04db140c38ea487691251db6a0168620c78752383f6ff4c1  ./Developer/include/proto/passarela.h
+e9ed68ab0f5af0b46a6aa36dea4b09bf24a392f3e24b54ea5f0a9a6e266f4b35  ./Libs/passarela.library
+PASS pascheck: guest ran without crash (3.3 s)
+PASS pascheck: all API checks
+PASS cli: guest ran without crash (42.3 s)
+PASS cli: smollm registered registered smollm 65fe7919cf0bb56e612521c5b3d317ea3a82504ec4555b0620f1b825e8ac3410
+PASS cli: piper registered registered piper 3c28e96bcee81c8dab801e523842ddb0e79f4864f458076d5cb8f304c2e7b9a1
+PASS cli: jvscribe registered registered jvscribe 73f3546778ffae38c3b4abdc7a91e4db523275bec8ca0d908b2c0dc876e5986c
+PASS cli: INFO smollm rc 0
+PASS cli: INFO piper rc 0
+PASS cli: INFO jvscribe rc 0
+PASS digest e4-model.gguf equals Linux sha256 aros=8030f04528538d47bda434f6f0bdf3952c40a58123e4d5e755332f23731a8684 linux=8030f04528538d47bda434f6f0bdf3952c40a58123e4d5e755332f23731a8684
+PASS digest jvscribe.onnx equals Linux sha256 aros=1ac8bc5d3c8adb262db2e090891d74af09734e2b8de2877bbe7440fc9dc950cf linux=1ac8bc5d3c8adb262db2e090891d74af09734e2b8de2877bbe7440fc9dc950cf
+PASS digest jvscribe-tokens.txt equals Linux sha256 aros=c3d019cf8e16c2b572abce5b64836f5d099384108a30882e41996cea95dacb7c linux=c3d019cf8e16c2b572abce5b64836f5d099384108a30882e41996cea95dacb7c
+PASS digest pt_BR-faber-medium.onnx equals Linux sha256 aros=858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7 linux=858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7
+PASS digest pt_BR-faber-medium.onnx.json equals Linux sha256 aros=7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f linux=7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f
+PASS smollm: format gguf inferred, license declared
+PASS jvscribe: two files, declared onnx, roles kept
+PASS large: refused on a volume without 64-bit sizes status file system cannot report this file's size
+PASS cli: LIST shows the three packages 6e612521c5b3d317ea3a82504ec4555b0620f1b825e8ac3410
+entries 3
+PASS reboot: guest ran without crash (1.2 s)
+PASS reboot: LIST identical to before reboot
+PASS reboot: RESOLVE smollm 0
+PASS reboot: VERIFY piper 0
+PASS reboot: VERIFY jvscribe 0
+PASS same-size: guest ran without crash (0.6 s)
+PASS same-size change: quick check reports unchanged (rc 0) 0
+PASS same-size change: verification reports mismatch (rc 10) 10
+PASS same-size change: mismatch is recorded 0
+PASS modified: guest ran without crash (0.1 s)
+PASS size change: RESOLVE refuses with modified (rc 10) 10
+PASS restored: guest ran without crash (0.6 s)
+PASS restored content: VERIFY passes 0
+PASS restored content: quick check baseline follows verification 0
+e1-hosted=pass (32/32)

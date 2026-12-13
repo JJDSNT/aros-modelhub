@@ -349,7 +349,11 @@ Target and build:
 - genmodule built from the AROS archive pinned in `ports/sources.tsv` (`641a9cda…`, identical to git `37ec9a91d0` `tools/genmodule`);
 - library linked with mbedcrypto `sha256.o` only, with no C runtime members (link map checked).
 
-Evidence: [`evidence/e1/2026-12-13-hosted-x86_64/`](../evidence/e1/2026-12-13-hosted-x86_64/summary.txt). Results:
+Evidence:
+- Current, after the rename: [`evidence/e1/2026-12-13-hosted-x86_64-passarela/`](../evidence/e1/2026-12-13-hosted-x86_64-passarela/summary.txt). Built from the clean tree at `b30da1d`; host tests pass and the hosted qualification passes 32/32, with the same acceptance results as below.
+- Before the rename, with the ModelHub names: [`evidence/e1/2026-12-13-hosted-x86_64/`](../evidence/e1/2026-12-13-hosted-x86_64/summary.txt), from `d3d9166`.
+
+Results before the rename:
 - `make check-host`: pass;
 - `make check-hosted-x86_64`: 32/32;
 - repeated three more times on the same day without failure.
