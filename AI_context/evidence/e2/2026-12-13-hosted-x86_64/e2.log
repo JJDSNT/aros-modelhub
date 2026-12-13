@@ -1,0 +1,63 @@
+> MakeDir SYS:Passarela
+rc=0
+> Assign PASSARELA: SYS:Passarela
+rc=0
+> Passarela REGISTER smollm SYS:Models/e4-model.gguf ROLES=weights MODALITY=text-generation
+registered smollm ac77f39d194cd7af822558028a789740d77a3b7f9a57a1bd1c02e2fe651fdf0d
+rc=0
+> Passarela REGISTER piper SYS:Models/faber.ort SYS:Models/pt_BR-faber-medium.onnx.json ROLES=weights,config MODALITY=speech-synthesis
+registered piper 69b43e3cc4481c70adb06bb6f472e87cc76cc8f112b13745b97454edd9a36bfd
+rc=0
+> Passarela REGISTER gpt2 SYS:Models/gpt2.gguf ROLES=weights
+registered gpt2 80175301d1690d50868a65163231fe95b0a0d7d98aee3b6b1e5589487f88bb3d
+rc=0
+> Stack 1048576
+rc=0
+> pasinfer language smollm SYS:Models/e4-model.gguf
+language resolved file=0 result=supported engine=inference.library 7.0 backend=llama.cpp CPU profile=scalar architecture=llama model_bytes=137410736 session_bytes=81723392 verdict=fits engine_status=0
+language resolved text=" Paris. Paris is the largest city in France and the second-largest city in"
+language direct text=" Paris. Paris is the largest city in France and the second-largest city in"
+token 0 resolved=7042 direct=7042 golden=7042
+token 1 resolved=30 direct=30 golden=30
+token 2 resolved=7042 direct=7042 golden=7042
+token 3 resolved=314 direct=314 golden=314
+token 4 resolved=260 direct=260 golden=260
+token 5 resolved=3995 direct=3995 golden=3995
+token 6 resolved=2240 direct=2240 golden=2240
+token 7 resolved=281 direct=281 golden=281
+token 8 resolved=4649 direct=4649 golden=4649
+token 9 resolved=284 direct=284 golden=284
+token 10 resolved=260 direct=260 golden=260
+token 11 resolved=1796 direct=1796 golden=1796
+token 12 resolved=29 direct=29 golden=29
+token 13 resolved=30489 direct=30489 golden=30489
+token 14 resolved=2240 direct=2240 golden=2240
+token 15 resolved=281 direct=281 golden=281
+E2 LANGUAGE PASS
+E2 EXPUNGED PASS
+rc=0
+> pasinfer piper piper SYS:Models/faber.ort SYS:Piper/1.in SYS:Piper/2.in SYS:Piper/3a.in SYS:Piper/3b.in SYS:Piper/fast.in SYS:Piper/slow.in SYS:Piper/repeat.in
+piper resolved file=0 result=unknown engine=inference.library 7.0 backend=ONNX Runtime CPU profile=- architecture=- model_bytes=144303040 session_bytes=0 verdict=fits engine_status=0
+piper config System:Models/pt_BR-faber-medium.onnx.json sample_rate=22050
+pcm SYS:Piper/1.pcm ids=31 samples=20736
+pcm SYS:Piper/2.pcm ids=141 samples=70656
+pcm SYS:Piper/3a.pcm ids=79 samples=40192
+pcm SYS:Piper/3b.pcm ids=105 samples=48384
+pcm SYS:Piper/fast.pcm ids=31 samples=12032
+pcm SYS:Piper/slow.pcm ids=31 samples=37376
+pcm SYS:Piper/repeat.pcm ids=31 samples=20736
+pcm SYS:Piper/1.direct.pcm ids=31 samples=20736
+pcm SYS:Piper/2.direct.pcm ids=141 samples=70656
+pcm SYS:Piper/3a.direct.pcm ids=79 samples=40192
+pcm SYS:Piper/3b.direct.pcm ids=105 samples=48384
+pcm SYS:Piper/fast.direct.pcm ids=31 samples=12032
+pcm SYS:Piper/slow.direct.pcm ids=31 samples=37376
+pcm SYS:Piper/repeat.direct.pcm ids=31 samples=20736
+E2 PIPER PASS
+E2 EXPUNGED PASS
+rc=0
+> pasinfer refused gpt2
+refused file=0 result=unsupported engine=inference.library 7.0 backend=llama.cpp CPU profile=- architecture=gpt2 model_bytes=0 session_bytes=0 verdict=unknown engine_status=0
+E2 REFUSED PASS
+E2 EXPUNGED PASS
+rc=0

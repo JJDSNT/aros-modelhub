@@ -1,0 +1,54 @@
+pair /home/jaime/aros-sdk/hosted-x86_64/2026-12-12-37ec9a91d0-image
+kernel 8e76fe85608f499966496d43ce699b38c297526069135f8beea43871628c8596
+pair /home/jaime/aros-sdk/hosted-x86_64/2026-12-12-37ec9a91d0-image
+pair.json 6cf744f690fbbd3fbb23975e3720b44bec88a470f9f188c0a778cf60fb084272
+genmodule 641a9cda812a38a47ead7a76b5a2a224b413419ca30f415d0fd091962662f981
+inference-interface aros-inference ee8028517b71c558e3c2e25aa67b176504814b7f (branch e2-model-query): src/inference.conf, include/libraries/inference.h
+source 9ee7f67
+bdfebd3c7da03069e42156ba0f0f08db771d3b97e79ea60c2ad88a82ef367dad  ./C/Passarela
+341cbfadc27ee5b6aaa33d91b87bc61a898ee3e96c7f794d6718f439cc27b2fb  ./C/pascheck
+305d64a68785f96fc7ecb27de5107757146d192ec117835a14c3978519d5f7af  ./C/pasinfer
+8563c69223a49da0b4608994ecc42dfc81618320d27a33d1b78601a496f5d310  ./Developer/include/clib/passarela_protos.h
+663ce397427c57468206aa557f91541c127cf8b1e4b217002124a396746cbecc  ./Developer/include/defines/passarela.h
+b4e2b43bdccd5075605ebf45b7baf6886b1b7ba0d93faccce970fa885b56e81a  ./Developer/include/defines/passarela_LVO.h
+7164b0a1938255770cf55dd76b08f559c1c3912f9a112cf069d40f7b3ce6576c  ./Developer/include/inline/passarela.h
+7d6fd3e3ad0c08bf6f7809434d962386ddbef0387b04ad4018f6aaadc650ca08  ./Developer/include/libraries/passarela.h
+db4adab7c8d4a207764345a4e37c4b7a077893030f1a263879ae8f9e37395f92  ./Developer/include/passarela/inference.h
+c01f5bb3ccf6dd9e04db140c38ea487691251db6a0168620c78752383f6ff4c1  ./Developer/include/proto/passarela.h
+bb16e3431ca4b7f01efb9cfb4ede87ca85de2f19500f4fb7e5708fbbe860c433  ./Developer/lib/libpasinference.a
+ebe1cd7522023f3d9207eca8223f4a40a004914d8d899a2089565497d5f293bc  ./Libs/passarela.library
+PASS pascheck: guest ran without crash (3.4 s)
+PASS pascheck: all API checks
+PASS cli: guest ran without crash (46.7 s)
+PASS cli: smollm registered registered smollm 65fe7919cf0bb56e612521c5b3d317ea3a82504ec4555b0620f1b825e8ac3410
+PASS cli: piper registered registered piper 3c28e96bcee81c8dab801e523842ddb0e79f4864f458076d5cb8f304c2e7b9a1
+PASS cli: jvscribe registered registered jvscribe 73f3546778ffae38c3b4abdc7a91e4db523275bec8ca0d908b2c0dc876e5986c
+PASS cli: INFO smollm rc 0
+PASS cli: INFO piper rc 0
+PASS cli: INFO jvscribe rc 0
+PASS digest e4-model.gguf equals Linux sha256 aros=8030f04528538d47bda434f6f0bdf3952c40a58123e4d5e755332f23731a8684 linux=8030f04528538d47bda434f6f0bdf3952c40a58123e4d5e755332f23731a8684
+PASS digest jvscribe.onnx equals Linux sha256 aros=1ac8bc5d3c8adb262db2e090891d74af09734e2b8de2877bbe7440fc9dc950cf linux=1ac8bc5d3c8adb262db2e090891d74af09734e2b8de2877bbe7440fc9dc950cf
+PASS digest jvscribe-tokens.txt equals Linux sha256 aros=c3d019cf8e16c2b572abce5b64836f5d099384108a30882e41996cea95dacb7c linux=c3d019cf8e16c2b572abce5b64836f5d099384108a30882e41996cea95dacb7c
+PASS digest pt_BR-faber-medium.onnx equals Linux sha256 aros=858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7 linux=858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7
+PASS digest pt_BR-faber-medium.onnx.json equals Linux sha256 aros=7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f linux=7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f
+PASS smollm: format gguf inferred, license declared
+PASS jvscribe: two files, declared onnx, roles kept
+PASS large: refused on a volume without 64-bit sizes status file system cannot report this file's size
+PASS cli: LIST shows the three packages 6e612521c5b3d317ea3a82504ec4555b0620f1b825e8ac3410
+entries 3
+PASS reboot: guest ran without crash (1.3 s)
+PASS reboot: LIST identical to before reboot
+PASS reboot: RESOLVE smollm 0
+PASS reboot: VERIFY piper 0
+PASS reboot: VERIFY jvscribe 0
+PASS no engine: ASSESS reports unavailable (rc 5) 5
+PASS same-size: guest ran without crash (0.6 s)
+PASS same-size change: quick check reports unchanged (rc 0) 0
+PASS same-size change: verification reports mismatch (rc 10) 10
+PASS same-size change: mismatch is recorded 0
+PASS modified: guest ran without crash (0.1 s)
+PASS size change: RESOLVE refuses with modified (rc 10) 10
+PASS restored: guest ran without crash (0.7 s)
+PASS restored content: VERIFY passes 0
+PASS restored content: quick check baseline follows verification 0
+e1-hosted=pass (33/33)

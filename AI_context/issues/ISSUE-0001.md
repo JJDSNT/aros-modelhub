@@ -342,6 +342,7 @@ Demonstrate each delivery with real functional evidence and relevant regression 
 - 2026-12-13: project renamed to Passarela (see Identity); E1 revalidated in full after the rename.
 - 2026-12-13: E1 implemented and qualified on hosted x86_64, with one acceptance item blocked by the platform (see E1 status). Implementation commit `5ee4339`; evidence produced from the clean tree at `d3d9166`.
 - 2026-12-13: owner accepted proceeding to E2. E2 implemented and functionally qualified on hosted x86_64; the integrated reuse of a resident inference.library is a known limitation of aros-inference (see E2 status).
+- 2026-12-13: E2 consolidated from the clean tree `9ee7f67` (14/14 plus the KNOWN limitation; E1 33/33). Owner set the ISSUE-0029 fix as the priority before E3 qualification.
 
 ## E1 status (2026-12-13)
 
@@ -419,5 +420,7 @@ Known limitation of the integrated qualification (not a pass):
 
 ## Next action
 
-- Owner review of E2 with the known limitation.
-- Then E3: the Zune/MUI viewer.
+Owner decision, 2026-12-13, after the E3 impact assessment (a single long-lived GUI process can assess model after model; reopening it, or alternating with Shell commands, meets ISSUE-0029):
+- E2 is consolidated with the known limitation recorded above.
+- Priority: root-cause fix of aros-inference ISSUE-0029, in aros-inference, bounded to that defect. No workaround in Passarela and no artificial restriction on the library's lifecycle.
+- E3 (Zune/MUI viewer, scope unchanged) may be implemented in parallel; its final qualification follows the ISSUE-0029 fix, and then includes the E2 `sequence` check without isolation.

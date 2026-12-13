@@ -13,4 +13,4 @@ Updated: 2026-12-13
   - Inference side: model query `InfQueryModelFileA` on aros-inference branch `e2-model-query` (`ee80285`, ISSUE-0028), not merged into its `main` yet.
   - Known limitation: a second process cannot reuse a resident inference.library (aros-inference ISSUE-0029, priority pending, present before E2). The checks isolate it per boot and keep a reproduction (`KNOWN`).
 - Build: `make hosted-x86_64`. Checks: `make check-host`, `make check-hosted-x86_64`, `make check-hosted-x86_64-e2` (aros-inference dialogue profile in `INFERENCE_ROOT`, and uv).
-- Next action: owner review of E2 with the known limitation; then E3 (Zune/MUI viewer).
+- Next action: root-cause fix of aros-inference ISSUE-0029 (priority, owner decision 2026-12-13); E3 (Zune/MUI viewer) may be implemented in parallel, qualified after the fix.

@@ -1,0 +1,7 @@
+case=1 pcm=s16le/mono/22050 samples=20736 peak=0.634388 rms=0.084357 snr_db=83.04 correlation=1.0000000 pcm_sha256=4efda6162ff85e3fad01fa24d91b9541745641329a73a0040ddc68700536d52a
+case=2 pcm=s16le/mono/22050 samples=70656 peak=0.514512 rms=0.088489 snr_db=85.67 correlation=1.0000000 pcm_sha256=519e163787546a44047dd76569dad35c890cd59626a9fae27ec91f139968da91
+case=3a pcm=s16le/mono/22050 samples=40192 peak=0.427656 rms=0.075841 snr_db=88.98 correlation=1.0000000 pcm_sha256=7333b4d630631ae95e1509b73ce2c46518c0c7bebf33426c68a63bae0cba1446
+case=3b pcm=s16le/mono/22050 samples=48384 peak=0.494797 rms=0.088318 snr_db=88.80 correlation=1.0000000 pcm_sha256=1d426db1f30e64b468b5f416c64f98f13a99c987ae089e0fbd3af90e9239ba16
+case=fast pcm=s16le/mono/22050 samples=12032 peak=0.625172 rms=0.077550 snr_db=89.87 correlation=1.0000000 pcm_sha256=a4ffa45aef80c8068b96b1c045057f20c7aaaa8ccd85f29ad36e80ec108f0ca0
+case=slow pcm=s16le/mono/22050 samples=37376 peak=0.664327 rms=0.090594 snr_db=93.72 correlation=1.0000000 pcm_sha256=e331c649cd1a807ed6390fd2e638e28e501f1bc054a26dc466c40b26963adf9a
+case=repeat pcm=s16le/mono/22050 samples=20736 peak=0.634388 rms=0.084357 snr_db=83.04 correlation=1.0000000 pcm_sha256=4efda6162ff85e3fad01fa24d91b9541745641329a73a0040ddc68700536d52a

@@ -1,0 +1,67 @@
+> MakeDir SYS:Passarela
+rc=0
+> Assign PASSARELA: SYS:Passarela
+rc=0
+> Passarela REGISTER smollm SYS:Models/e4-model.gguf ROLES=weights MODALITY=text-generation LICENSE=Apache-2.0 PROVENANCE=SmolLM2-135M-Instruct Q4_K_M (QuantFactory)
+registered smollm 65fe7919cf0bb56e612521c5b3d317ea3a82504ec4555b0620f1b825e8ac3410
+rc=0
+> Passarela REGISTER piper SYS:Models/pt_BR-faber-medium.onnx SYS:Models/pt_BR-faber-medium.onnx.json ROLES=weights,config MODALITY=speech-synthesis
+registered piper 3c28e96bcee81c8dab801e523842ddb0e79f4864f458076d5cb8f304c2e7b9a1
+rc=0
+> Passarela REGISTER jvscribe SYS:Models/jvscribe.onnx SYS:Models/jvscribe-tokens.txt ROLES=weights,vocabulary FORMATS=onnx MODALITY=speech-recognition
+registered jvscribe 73f3546778ffae38c3b4abdc7a91e4db523275bec8ca0d908b2c0dc876e5986c
+rc=0
+> Passarela REGISTER large SYS:Large/large.bin ROLES=weights
+status file system cannot report this file's size
+rc=20
+> Passarela LIST
+entry jvscribe 73f3546778ffae38c3b4abdc7a91e4db523275bec8ca0d908b2c0dc876e5986c
+entry piper 3c28e96bcee81c8dab801e523842ddb0e79f4864f458076d5cb8f304c2e7b9a1
+entry smollm 65fe7919cf0bb56e612521c5b3d317ea3a82504ec4555b0620f1b825e8ac3410
+entries 3
+rc=0
+> Passarela INFO smollm
+package 65fe7919cf0bb56e612521c5b3d317ea3a82504ec4555b0620f1b825e8ac3410
+alias smollm
+modality text-generation (declared)
+license Apache-2.0 (declared)
+provenance SmolLM2-135M-Instruct Q4_K_M (QuantFactory)
+source local-reference registered 26-Dec-13 17:01:22
+files 1 bytes 105454144
+file 0 e4-model.gguf role=weights format=gguf(inferred) bytes=105454144 sha256=8030f04528538d47bda434f6f0bdf3952c40a58123e4d5e755332f23731a8684
+  path System:Models/e4-model.gguf
+  availability=unchanged integrity=unverified last=verified verified-at=26-Dec-13 17:01:22
+status ok
+rc=0
+> Passarela INFO piper
+package 3c28e96bcee81c8dab801e523842ddb0e79f4864f458076d5cb8f304c2e7b9a1
+alias piper
+modality speech-synthesis (declared)
+license unknown (unknown)
+provenance -
+source local-reference registered 26-Dec-13 17:01:22
+files 2 bytes 63206149
+file 0 pt_BR-faber-medium.onnx role=weights format=unknown(unknown) bytes=63201294 sha256=858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7
+  path System:Models/pt_BR-faber-medium.onnx
+  availability=unchanged integrity=unverified last=verified verified-at=26-Dec-13 17:01:22
+file 1 pt_BR-faber-medium.onnx.json role=config format=unknown(unknown) bytes=4855 sha256=7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f
+  path System:Models/pt_BR-faber-medium.onnx.json
+  availability=unchanged integrity=unverified last=verified verified-at=26-Dec-13 17:01:22
+status ok
+rc=0
+> Passarela INFO jvscribe
+package 73f3546778ffae38c3b4abdc7a91e4db523275bec8ca0d908b2c0dc876e5986c
+alias jvscribe
+modality speech-recognition (declared)
+license unknown (unknown)
+provenance -
+source local-reference registered 26-Dec-13 17:01:23
+files 2 bytes 70875406
+file 0 jvscribe.onnx role=weights format=onnx(declared) bytes=70870289 sha256=1ac8bc5d3c8adb262db2e090891d74af09734e2b8de2877bbe7440fc9dc950cf
+  path System:Models/jvscribe.onnx
+  availability=unchanged integrity=unverified last=verified verified-at=26-Dec-13 17:01:23
+file 1 jvscribe-tokens.txt role=vocabulary format=unknown(unknown) bytes=5117 sha256=c3d019cf8e16c2b572abce5b64836f5d099384108a30882e41996cea95dacb7c
+  path System:Models/jvscribe-tokens.txt
+  availability=unchanged integrity=unverified last=verified verified-at=26-Dec-13 17:01:23
+status ok
+rc=0

@@ -1,0 +1,14 @@
+> MakeDir SYS:pascheck-root SYS:pascheck-data
+rc=0
+> pascheck ROOT=SYS:pascheck-root DATA=SYS:pascheck-data
+step register-resolve failures=0
+step assess-without-engine failures=0
+step quick-check-integrity failures=0
+step offline failures=0
+step recovery failures=0
+step manifest-damage failures=0
+step cancel-leases failures=0
+step concurrency failures=0
+step expunge failures=0
+pascheck=pass
+rc=0

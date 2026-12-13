@@ -1,0 +1,11 @@
+> Assign PASSARELA: SYS:Passarela
+rc=0
+> Passarela ASSESS smollm
+assess 0 e4-model.gguf result=supported
+  reason supported by the engine
+  engine inference.library 7.0 backend=llama.cpp CPU profile=scalar at 26-Dec-13 17:03:39
+  metadata architecture=llama tensor_bytes=103668480 vocabulary=49152 layers=30 embedding=576 heads=9 kv_heads=3
+  estimate context=512 model_bytes=137410736 contiguous_bytes=103668480 session_bytes=81723392
+  condition available_bytes=516146272 largest_free_bytes=490188400 verdict=fits
+status assessed
+rc=0

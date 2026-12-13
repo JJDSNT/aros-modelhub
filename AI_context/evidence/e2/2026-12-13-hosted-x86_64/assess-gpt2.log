@@ -1,0 +1,9 @@
+> Assign PASSARELA: SYS:Passarela
+rc=0
+> Passarela ASSESS gpt2
+assess 0 gpt2.gguf result=unsupported
+  reason the engine does not support this model or format
+  engine inference.library 7.0 backend=llama.cpp CPU profile=- at 26-Dec-13 17:04:06
+  metadata architecture=gpt2 tensor_bytes=16 vocabulary=2 layers=1 embedding=4 heads=1 kv_heads=1
+status assessed
+rc=10

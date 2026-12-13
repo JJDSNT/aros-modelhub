@@ -1,0 +1,38 @@
+pair /home/jaime/aros-sdk/hosted-x86_64/2026-12-12-37ec9a91d0-image
+kernel 8e76fe85608f499966496d43ce699b38c297526069135f8beea43871628c8596
+pair /home/jaime/aros-sdk/hosted-x86_64/2026-12-12-37ec9a91d0-image
+pair.json 6cf744f690fbbd3fbb23975e3720b44bec88a470f9f188c0a778cf60fb084272
+genmodule 641a9cda812a38a47ead7a76b5a2a224b413419ca30f415d0fd091962662f981
+inference-interface aros-inference ee8028517b71c558e3c2e25aa67b176504814b7f (branch e2-model-query): src/inference.conf, include/libraries/inference.h
+source 9ee7f67
+bdfebd3c7da03069e42156ba0f0f08db771d3b97e79ea60c2ad88a82ef367dad  ./C/Passarela
+341cbfadc27ee5b6aaa33d91b87bc61a898ee3e96c7f794d6718f439cc27b2fb  ./C/pascheck
+305d64a68785f96fc7ecb27de5107757146d192ec117835a14c3978519d5f7af  ./C/pasinfer
+8563c69223a49da0b4608994ecc42dfc81618320d27a33d1b78601a496f5d310  ./Developer/include/clib/passarela_protos.h
+663ce397427c57468206aa557f91541c127cf8b1e4b217002124a396746cbecc  ./Developer/include/defines/passarela.h
+b4e2b43bdccd5075605ebf45b7baf6886b1b7ba0d93faccce970fa885b56e81a  ./Developer/include/defines/passarela_LVO.h
+7164b0a1938255770cf55dd76b08f559c1c3912f9a112cf069d40f7b3ce6576c  ./Developer/include/inline/passarela.h
+7d6fd3e3ad0c08bf6f7809434d962386ddbef0387b04ad4018f6aaadc650ca08  ./Developer/include/libraries/passarela.h
+db4adab7c8d4a207764345a4e37c4b7a077893030f1a263879ae8f9e37395f92  ./Developer/include/passarela/inference.h
+c01f5bb3ccf6dd9e04db140c38ea487691251db6a0168620c78752383f6ff4c1  ./Developer/include/proto/passarela.h
+bb16e3431ca4b7f01efb9cfb4ede87ca85de2f19500f4fb7e5708fbbe860c433  ./Developer/lib/libpasinference.a
+ebe1cd7522023f3d9207eca8223f4a40a004914d8d899a2089565497d5f293bc  ./Libs/passarela.library
+aros-inference /home/jaime/aros-inference-e2-claude 037b099
+inference.library 287421a487b7650ca31c4284cb3593bdcd06a8629b0590418c2601fd0bc06ef6 (/home/jaime/aros-inference-e2-claude/.inference-build/work/965d678817bdebf701de/dialogue-9df8a2f656df0470a22e/stage)
+faber.ort 70c24dfe3151b97bf0ae21aa45f8b8287feec0d48cbd6b3c6c40492878a77fcd (converted for this run)
+PASS e2: guest ran without crash (59.8 s)
+PASS register smollm registered smollm ac77f39d194cd7af822558028a789740d77a3b7f9a57a1bd1c02e2fe651fdf0d
+PASS register piper registered piper 69b43e3cc4481c70adb06bb6f472e87cc76cc8f112b13745b97454edd9a36bfd
+PASS register gpt2 registered gpt2 80175301d1690d50868a65163231fe95b0a0d7d98aee3b6b1e5589487f88bb3d
+PASS assess-smollm: guest ran without crash (12.4 s)
+PASS assess-piper: guest ran without crash (12.6 s)
+PASS assess-gpt2: guest ran without crash (12.8 s)
+PASS ASSESS smollm: supported, with evidence, metadata, estimate and verdict 0
+PASS ASSESS piper: ORT weights unknown before load, with estimate; config has no engine format 0
+PASS ASSESS gpt2: unsupported architecture (rc 10) 10
+PASS language: resolved SmolLM generates the golden tokens, equal to a direct-path load 0
+PASS piper: resolved ORT package synthesizes, equal to a direct-path load 0
+PASS refused: unsupported package is not loaded and nothing is held 0
+PASS piper: native audio through Passarela matches the Linux reference (aros-inference compare)
+KNOWN ISSUE-0029 resident inference.library: second process fails (limitation reproduced) first rc=0 second rc=? crash=no
+e2-hosted=pass (14/14)

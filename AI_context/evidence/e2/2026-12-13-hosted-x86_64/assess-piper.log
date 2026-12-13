@@ -1,0 +1,13 @@
+> Assign PASSARELA: SYS:Passarela
+rc=0
+> Passarela ASSESS piper
+assess 0 faber.ort result=unknown
+  reason the engine can tell only when it loads the model
+  engine inference.library 7.0 backend=ONNX Runtime CPU profile=- at 26-Dec-13 17:03:51
+  estimate context=0 model_bytes=144303040 contiguous_bytes=63762912 session_bytes=0
+  condition available_bytes=516146064 largest_free_bytes=490188160 verdict=fits
+assess 1 pt_BR-faber-medium.onnx.json result=unknown
+  reason the file's format has no engine mapping
+  engine inference.library 7.0 backend=- profile=- at 26-Dec-13 17:04:03
+status assessed
+rc=0

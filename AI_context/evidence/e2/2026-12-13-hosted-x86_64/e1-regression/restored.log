@@ -1,0 +1,34 @@
+> Assign PASSARELA: SYS:Passarela
+rc=0
+> Passarela VERIFY piper
+package 3c28e96bcee81c8dab801e523842ddb0e79f4864f458076d5cb8f304c2e7b9a1
+alias piper
+modality speech-synthesis (declared)
+license unknown (unknown)
+provenance -
+source local-reference registered 26-Dec-13 17:01:22
+files 2 bytes 63206149
+file 0 pt_BR-faber-medium.onnx role=weights format=unknown(unknown) bytes=63201294 sha256=858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7
+  path System:Models/pt_BR-faber-medium.onnx
+  availability=unchanged integrity=verified last=verified verified-at=26-Dec-13 17:02:13
+file 1 pt_BR-faber-medium.onnx.json role=config format=unknown(unknown) bytes=4855 sha256=7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f
+  path System:Models/pt_BR-faber-medium.onnx.json
+  availability=modified integrity=verified last=verified verified-at=26-Dec-13 17:02:13
+status resolved
+rc=0
+> Passarela RESOLVE piper
+package 3c28e96bcee81c8dab801e523842ddb0e79f4864f458076d5cb8f304c2e7b9a1
+alias piper
+modality speech-synthesis (declared)
+license unknown (unknown)
+provenance -
+source local-reference registered 26-Dec-13 17:01:22
+files 2 bytes 63206149
+file 0 pt_BR-faber-medium.onnx role=weights format=unknown(unknown) bytes=63201294 sha256=858555e3a064209c57088fe6bd70c4c3dc54d03eaa00c45d5ecaf43a33f95aa7
+  path System:Models/pt_BR-faber-medium.onnx
+  availability=unchanged integrity=unverified last=verified verified-at=26-Dec-13 17:02:13
+file 1 pt_BR-faber-medium.onnx.json role=config format=unknown(unknown) bytes=4855 sha256=7e694de195ae3fc36dd732c445eb04fb49b649854893cb5506b978f0d50a1d6f
+  path System:Models/pt_BR-faber-medium.onnx.json
+  availability=unchanged integrity=unverified last=verified verified-at=26-Dec-13 17:02:13
+status resolved
+rc=0
