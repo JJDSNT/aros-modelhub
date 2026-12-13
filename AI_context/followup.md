@@ -15,3 +15,6 @@ Record deferred findings with rationale, dependencies and links to relevant issu
 | Disk-full fault injection for index and manifest writes | Only open failures are injected in E1 | A small volume or a fault hook | ISSUE-0001 E1 |
 | Enumeration pairs aliases with packages in O(aliases × packages) | Acceptable at Express scale; sorted index allows a linear merge | Catalog size evidence | ISSUE-0001 E1 |
 | Library calling convention for m68k (genmodule `cfunctionlist`, as aros-inference uses) | Register-based LVOs may be needed on m68k | m68k pair, MM13 | ISSUE-0001 D11 |
+| Repeat the E2 sequence check without isolation once inference.library reuse across processes is fixed | aros-inference ISSUE-0029; E2 checks isolate per boot | ISSUE-0029 fix | ISSUE-0001 E2 |
+| Merge aros-inference `e2-model-query` (model query, ISSUE-0028) and refresh `ports/inference` from its `main` | The Passarela build pins the branch commit `ee80285` | Owner merge | ISSUE-0001 E2 |
+| Configuration tags of the model query (context length, session count) | Reserved; no consumer needs them in Express | Configurable contexts in Inference | ISSUE-0001 E2 |

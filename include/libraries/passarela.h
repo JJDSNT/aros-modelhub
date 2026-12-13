@@ -29,6 +29,7 @@
 #define PAS_INTEGRITY 12    /* verification: content does not match its digest */
 #define PAS_BUSY 13
 #define PAS_LARGE_FILE 14   /* the file system does not report this file's 64-bit size */
+#define PAS_ENGINE 15       /* the execution engine refused the model (pas_inf_load) */
 
 /* Evidence level of a metadata value. */
 #define PAS_EVIDENCE_UNKNOWN 0
@@ -127,6 +128,52 @@ struct PasFileInfo {
     ULONG integrity;          /* PAS_INTEGRITY_*, of this resolve */
     ULONG last_integrity;     /* last recorded verification result */
     struct DateStamp last_verified; /* zero when never verified */
+};
+
+
+/* Assessment of a file by an execution engine (E2). Passarela does not parse
+ * model content: it asks the engine, through an optional adapter that opens
+ * inference.library (version 7 or later) only for the call, and persists
+ * nothing. The answer is advisory; the engine decides again at load time. */
+#define PAS_ASSESS_UNAVAILABLE 0 /* no engine to ask */
+#define PAS_ASSESS_SUPPORTED 1
+#define PAS_ASSESS_UNSUPPORTED 2
+#define PAS_ASSESS_UNKNOWN 3     /* the engine cannot tell before loading, or the
+                                    file's format has no engine mapping */
+
+#define PAS_ASSESSED_METADATA 1  /* architecture .. kv_heads are valid */
+#define PAS_ASSESSED_ESTIMATE 2  /* context_length .. session_bytes are valid */
+#define PAS_ASSESSED_CONDITION 4 /* available_bytes .. verdict are valid */
+
+#define PAS_VERDICT_UNKNOWN 0
+#define PAS_VERDICT_FITS 1         /* the estimate fits the memory free when assessed */
+#define PAS_VERDICT_INSUFFICIENT 2
+#define PAS_VERDICT_BUSY 3         /* the engine holds its maximum of models */
+
+#define PAS_ARCHITECTURE_BYTES 32
+
+struct PasAssessment {
+    ULONG size;
+    ULONG result;              /* PAS_ASSESS_* */
+    CONST_STRPTR reason;       /* short explanation */
+    ULONG flags;               /* PAS_ASSESSED_* */
+    /* Evidence: who answered, with what, and when. */
+    CONST_STRPTR engine;       /* "inference.library"; NULL when unavailable */
+    UWORD engine_version, engine_revision;
+    CONST_STRPTR backend;      /* engine backend that answered; NULL: none */
+    CONST_STRPTR profile;      /* backend build profile; NULL: not reported */
+    struct DateStamp time;
+    /* Descriptive metadata as the engine read it. */
+    char architecture[PAS_ARCHITECTURE_BYTES];
+    UQUAD tensor_bytes, vocabulary;
+    ULONG layers, embedding, heads, kv_heads;
+    /* Resource estimate in system memory: load, its largest contiguous
+     * block, and one session at context_length positions (0: in the load). */
+    ULONG context_length;
+    UQUAD model_bytes, model_contiguous_bytes, session_bytes;
+    /* Condition when assessed. */
+    UQUAD available_bytes, largest_free_bytes;
+    ULONG verdict;             /* PAS_VERDICT_* */
 };
 
 #endif

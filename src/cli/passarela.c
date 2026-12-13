@@ -11,11 +11,15 @@
  *   Passarela INFO <alias|package id> [HASH]
  *   Passarela RESOLVE <alias|package id> [HASH]
  *   Passarela VERIFY <alias|package id>
+ *   Passarela ASSESS <alias|package id> [HASH]
  *
- * HASH verifies content integrity (rehash); VERIFY is RESOLVE HASH.
+ * HASH verifies content integrity (rehash); VERIFY is RESOLVE HASH. ASSESS
+ * resolves the package and asks the execution engine (inference.library 7
+ * or later, when present) about each file.
  * ROOT=<path> selects another catalog root than PASSARELA:. CTRL-C cancels
- * hashing. Return code 0 on success, 10 when the package is unavailable,
- * modified or fails verification, 20 on other errors. */
+ * hashing. Return code 0 on success, 5 when ASSESS finds no engine, 10 when
+ * the package is unavailable, modified or fails verification, or ASSESS
+ * reports a file unsupported, 20 on other errors. */
 
 #include <dos/datetime.h>
 #include <dos/dos.h>
@@ -40,6 +44,8 @@ static const char *const availability_names[] = {"unchecked", "unchanged", "modi
                                                  "offline"};
 static const char *const integrity_names[] = {"unverified", "verified", "mismatch"};
 static const char *const evidence_names[] = {"unknown", "declared", "inferred"};
+static const char *const assess_names[] = {"unavailable", "supported", "unsupported", "unknown"};
+static const char *const verdict_names[] = {"unknown", "fits", "insufficient", "busy"};
 
 static const char *name_of(const char *const *names, ULONG count, ULONG value)
 {
@@ -255,6 +261,72 @@ static int do_resolve(struct PasCatalog *catalog, IPTR *args, ULONG flags, int r
     return RETURN_OK;
 }
 
+static void print_assessment(ULONG index, CONST_STRPTR name, const struct PasAssessment *a)
+{
+    char when[64];
+    date_text(&a->time, when, sizeof(when));
+    printf("assess %lu %s result=%s\n", (unsigned long)index, (const char *)name,
+           name_of(assess_names, 4, a->result));
+    printf("  reason %s\n", (const char *)a->reason);
+    if (a->engine)
+        printf("  engine %s %u.%u backend=%s profile=%s at %s\n", (const char *)a->engine,
+               (unsigned)a->engine_version, (unsigned)a->engine_revision,
+               a->backend ? (const char *)a->backend : "-",
+               a->profile ? (const char *)a->profile : "-", when);
+    if (a->flags & PAS_ASSESSED_METADATA)
+        printf("  metadata architecture=%s tensor_bytes=%llu vocabulary=%llu layers=%lu "
+               "embedding=%lu heads=%lu kv_heads=%lu\n", a->architecture,
+               (unsigned long long)a->tensor_bytes, (unsigned long long)a->vocabulary,
+               (unsigned long)a->layers, (unsigned long)a->embedding, (unsigned long)a->heads,
+               (unsigned long)a->kv_heads);
+    if (a->flags & PAS_ASSESSED_ESTIMATE)
+        printf("  estimate context=%lu model_bytes=%llu contiguous_bytes=%llu session_bytes=%llu\n",
+               (unsigned long)a->context_length, (unsigned long long)a->model_bytes,
+               (unsigned long long)a->model_contiguous_bytes,
+               (unsigned long long)a->session_bytes);
+    if (a->flags & PAS_ASSESSED_CONDITION)
+        printf("  condition available_bytes=%llu largest_free_bytes=%llu verdict=%s\n",
+               (unsigned long long)a->available_bytes, (unsigned long long)a->largest_free_bytes,
+               name_of(verdict_names, 4, a->verdict));
+}
+
+/* Asks the engine about every file of a resolved package. The lease keeps
+ * the files resolved while the engine reads them. */
+static int do_assess(struct PasCatalog *catalog, IPTR *args)
+{
+    if (!args[A_NAME]) {
+        printf("a package alias or id is required\n");
+        return RETURN_FAIL;
+    }
+    struct PasLease *lease;
+    LONG status = PasResolve(catalog, (CONST_STRPTR)args[A_NAME],
+                            args[A_HASH] ? PAS_RESOLVE_VERIFY : 0, &progress_hook, &lease);
+    if (status != PAS_OK)
+        return fail(status);
+    struct PasPackageInfo info = {sizeof(info)};
+    int rc = RETURN_OK;
+    status = PasGetPackageInfo(lease, &info);
+    for (ULONG i = 0; status == PAS_OK && i < info.file_count; ++i) {
+        struct PasFileInfo f = {sizeof(f)};
+        struct PasAssessment a = {sizeof(a)};
+        status = PasGetFileInfo(lease, i, &f);
+        if (status == PAS_OK)
+            status = PasAssess(lease, i, NULL, &a);
+        if (status != PAS_OK)
+            break;
+        print_assessment(i, f.name, &a);
+        if (a.result == PAS_ASSESS_UNSUPPORTED)
+            rc = RETURN_ERROR;
+        else if (a.result == PAS_ASSESS_UNAVAILABLE && rc == RETURN_OK)
+            rc = RETURN_WARN;
+    }
+    PasReleaseLease(lease);
+    if (status != PAS_OK)
+        return fail(status);
+    printf("status assessed\n");
+    return rc;
+}
+
 int main(void)
 {
     IPTR args[A_COUNT] = {0};
@@ -289,6 +361,8 @@ int main(void)
             rc = do_resolve(catalog, args, args[A_HASH] ? PAS_RESOLVE_VERIFY : 0, 0);
         else if (!strcasecmp(action, "VERIFY"))
             rc = do_resolve(catalog, args, PAS_RESOLVE_VERIFY, 0);
+        else if (!strcasecmp(action, "ASSESS"))
+            rc = do_assess(catalog, args);
         else
             printf("unknown action %s\n", action);
         PasCloseCatalog(catalog);

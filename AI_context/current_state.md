@@ -9,5 +9,8 @@ Updated: 2026-12-13
 - E1 (`passarela.library`, `Passarela` CLI fixture): implemented in `5ee4339`, renamed in `b30da1d`, then revalidated in full.
   - Host tests pass; the hosted qualification passes 32/32 (evidence in `evidence/e1/2026-12-13-hosted-x86_64-passarela/`).
   - Open: qualification of a file over 4 GiB, because the hosted volume is not large-file capable ([BUG-0001](bugs.md)). The library refuses such files explicitly.
-- Build: `make hosted-x86_64`. Checks: `make check-host`, `make check-hosted-x86_64`.
-- Next action: owner review of E1 with that limitation; then E2 (Inference model query in aros-inference under its own issue, then the Passarela adapter and the consumer path).
+- E2 (Passarela × Inference): implemented; functionally qualified on hosted x86_64, 14/14 (evidence in `evidence/e2/2026-12-13-hosted-x86_64/`).
+  - Inference side: model query `InfQueryModelFileA` on aros-inference branch `e2-model-query` (`ee80285`, ISSUE-0028), not merged into its `main` yet.
+  - Known limitation: a second process cannot reuse a resident inference.library (aros-inference ISSUE-0029, priority pending, present before E2). The checks isolate it per boot and keep a reproduction (`KNOWN`).
+- Build: `make hosted-x86_64`. Checks: `make check-host`, `make check-hosted-x86_64`, `make check-hosted-x86_64-e2` (aros-inference dialogue profile in `INFERENCE_ROOT`, and uv).
+- Next action: owner review of E2 with the known limitation; then E3 (Zune/MUI viewer).

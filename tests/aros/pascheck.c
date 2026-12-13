@@ -231,6 +231,31 @@ static void check_register_resolve(struct PasCatalog *catalog)
     CHECK(register_one(catalog, "two-files", other) == PAS_EXISTS);
 }
 
+/* E2 without an engine: inference.library is absent from this guest, so an
+ * assessment is "unavailable" and nothing else changes. */
+static void check_assess_without_engine(struct PasCatalog *catalog)
+{
+    struct PasLease *lease = NULL;
+    CHECK(PasResolve(catalog, (CONST_STRPTR) "two-files", 0, NULL, &lease) == PAS_OK);
+    if (!lease)
+        return;
+    struct PasAssessment a = {sizeof(a)};
+    CHECK(PasAssess(lease, 0, NULL, &a) == PAS_OK && a.size == sizeof(a) &&
+          a.result == PAS_ASSESS_UNAVAILABLE && a.reason && !a.engine && !a.backend && !a.flags &&
+          (a.time.ds_Days || a.time.ds_Minute || a.time.ds_Tick));
+    CHECK(PasAssess(lease, 1, NULL, &a) == PAS_OK && a.result == PAS_ASSESS_UNAVAILABLE);
+    CHECK(PasAssess(lease, 2, NULL, &a) == PAS_NOT_FOUND);
+    CHECK(PasAssess(NULL, 0, NULL, &a) == PAS_INVALID);
+    CHECK(PasAssess(lease, 0, NULL, NULL) == PAS_INVALID);
+    struct PasAssessment small = {sizeof(small) - 4};
+    CHECK(PasAssess(lease, 0, NULL, &small) == PAS_INVALID);
+    struct TagItem tags[] = {{TAG_USER, 0}, {TAG_DONE, 0}};
+    CHECK(PasAssess(lease, 0, tags, &a) == PAS_INVALID);
+    CHECK(PasGetLeaseStatus(lease) == PAS_OK);
+    CHECK(PasReleaseLease(lease) == PAS_OK);
+    CHECK(!strcmp((const char *)PasStatusText(PAS_ENGINE), "execution engine refused the model"));
+}
+
 /* D2: the quick check sees availability and metadata change only;
  * verification sees content. */
 static void check_quick_check_and_integrity(struct PasCatalog *catalog)
@@ -665,6 +690,8 @@ int main(void)
         CHECK(entry_count(catalog, &status) == 0 && status == PAS_OK); /* empty catalog */
         check_register_resolve(catalog);
         printf("step register-resolve failures=%d\n", failures);
+        check_assess_without_engine(catalog);
+        printf("step assess-without-engine failures=%d\n", failures);
         check_quick_check_and_integrity(catalog);
         printf("step quick-check-integrity failures=%d\n", failures);
         check_offline(catalog);

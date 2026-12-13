@@ -22,6 +22,7 @@
 #include <libraries/passarela.h>
 
 #include "../core/core.h"
+#include "engine.h"
 
 #define CATALOG_MAGIC 0x50534341 /* PSCA */
 #define LEASE_MAGIC 0x50534c45   /* PSLE */
@@ -1291,6 +1292,21 @@ LONG PasGetLeaseStatus(struct PasLease *lease)
     return lease_status(lease);
 }
 
+/* The lease holds the file for the caller; the engine reads it at its
+ * leased path. No catalog lock is held while the engine is asked (D7). */
+LONG PasAssess(struct PasLease *lease, ULONG index, const struct TagItem *tags,
+               struct PasAssessment *assessment)
+{
+    /* No tags are defined yet. */
+    if (!lease || lease->magic != LEASE_MAGIC || !assessment ||
+        assessment->size < sizeof(*assessment) || (tags && tags->ti_Tag != TAG_DONE))
+        return PAS_INVALID;
+    if (index >= lease->file_count)
+        return PAS_NOT_FOUND;
+    const struct LeaseFile *f = &lease->files[index];
+    return pas_engine_assess(f->path, f->format, assessment);
+}
+
 LONG PasReleaseLease(struct PasLease *lease)
 {
     if (!lease || lease->magic != LEASE_MAGIC)
@@ -1307,7 +1323,8 @@ CONST_STRPTR PasStatusText(LONG status)
         "ok", "invalid argument", "out of memory", "not found", "alias names another package",
         "malformed catalog data", "unsupported catalog version", "input/output error",
         "canceled", "catalog format limit exceeded", "unavailable", "file modified",
-        "integrity mismatch", "busy", "file system cannot report this file's size"};
+        "integrity mismatch", "busy", "file system cannot report this file's size",
+        "execution engine refused the model"};
     if (status < 0 || status >= (LONG)(sizeof(texts) / sizeof(texts[0])))
         return (CONST_STRPTR) "unknown status";
     return (CONST_STRPTR)texts[status];

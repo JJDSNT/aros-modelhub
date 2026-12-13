@@ -341,6 +341,7 @@ Demonstrate each delivery with real functional evidence and relevant regression 
 - 2026-12-13: decisions approved; E1 step 1 started.
 - 2026-12-13: project renamed to Passarela (see Identity); E1 revalidated in full after the rename.
 - 2026-12-13: E1 implemented and qualified on hosted x86_64, with one acceptance item blocked by the platform (see E1 status). Implementation commit `5ee4339`; evidence produced from the clean tree at `d3d9166`.
+- 2026-12-13: owner accepted proceeding to E2. E2 implemented and functionally qualified on hosted x86_64; the integrated reuse of a resident inference.library is a known limitation of aros-inference (see E2 status).
 
 ## E1 status (2026-12-13)
 
@@ -384,7 +385,39 @@ Implementation notes:
 - AROS reports a missing volume and a missing file with the same error (205). `offline` is therefore decided from the DOS list.
 - Stale temporaries are removed at the next catalog write rather than at open, so read-only use (E3) never modifies the catalog. This is a deviation from the D3 wording.
 
+## E2 status (2026-12-13)
+
+Implementation:
+- aros-inference, branch `e2-model-query`, commit `ee80285` ([ISSUE-0028](https://github.com/JJDSNT/aros-inference/blob/e2-model-query/AI_context/issues/ISSUE-0028.md)): `InfQueryModelFileA`, library version 7, the feasibility query of its ADR 0002. It reports support with the reason a load would give, descriptive metadata, the resource estimate and an advisory admission verdict, without loading. llama.cpp shares the header read, family check and estimate with its load. ORT reports its file-size estimate with support unknown, because operator coverage is known only when the session is created.
+- passarela.library 0.2: `PasAssess(lease, index, tags, assessment)` and `struct PasAssessment`, engine-neutral. The adapter (`src/aros/engine.c`) opens inference.library only for the call, maps `gguf` and `ort` to Inference formats, translates the report and adds evidence (engine, version, backend, profile, time). It persists nothing and holds no catalog lock. Without inference.library 7 the result is `unavailable`.
+- The inference.library interface used to build the adapter is pinned in `ports/inference/` (copies of `inference.conf` and `libraries/inference.h` from `ee80285`, with SHA-256 sums). genmodule generates its headers at build time; Passarela does not install them.
+- Consumer path: `libpasinference.a` with `<passarela/inference.h>`. `pas_inf_load` resolves, selects the weights file, assesses, refuses an unsupported model before loading, and calls `InfLoadModelFile`; `pas_inf_release` releases the model before the lease. `PAS_ENGINE` reports an engine refusal.
+- CLI: `Passarela ASSESS <alias|id> [HASH]`; return code 5 without an engine, 10 for an unsupported file.
+
+Qualification, hosted x86_64, pair `2026-12-12-37ec9a91d0-image`. Evidence: [`evidence/e2/2026-12-13-hosted-x86_64/`](../evidence/e2/2026-12-13-hosted-x86_64/summary.txt).
+
+Functional results, approved:
+
+| Acceptance | Check | Result |
+|---|---|---|
+| Inference: metadata and estimate for SmolLM with no model allocation | `check-hosted-x86_64-model-query`: free memory unchanged by the query; with 52 MB free, below the 104 MB of weights, the query still answers with the same estimate and an `insufficient` verdict, and a load at that moment is refused with `INF_NO_MEMORY` | pass |
+| Inference: unsupported architecture | generated GGUF of architecture `gpt2`: metadata, support no, reason `INF_UNSUPPORTED`, no estimate | pass |
+| Inference: unknown format | unknown format, memory-only format, backend/format mismatch: `unsupported`; garbage as GGUF or ORT: reason `INF_MALFORMED` | pass |
+| Inference: ORT estimate | Piper Faber: 144,303,040 bytes, 63,762,912 contiguous; support unknown | pass |
+| Inference: low memory gives `insufficient`, estimate unchanged | as above; with a model loaded the verdict is `busy` | pass |
+| Inference: existing regressions unchanged | `core`, `language`, `language-reuse`, `language-admission` (five cases) pass on the branch; `tts` and `stt` (ORT): pending | pass for the profiles run |
+| Passarela: assessment by alias reports supported with evidence | `ASSESS smollm`: supported, inference.library 7.0, llama.cpp CPU, scalar, architecture llama, estimate, verdict fits | pass |
+| Passarela: without inference.library, `unavailable`, E1 unchanged | E1 qualification 33/33, including `ASSESS` rc 5 `unavailable`; pascheck step `assess-without-engine` | pass |
+| End to end: resolved SmolLM gives the same deterministic tokens as a direct-path load | 16 tokens equal to the direct load and to the golden tokens of aros-inference E4 | pass |
+| End to end: a resolved non-language package loads and synthesizes | Piper ORT + JSON config: sample rate read from the leased config; PCM identical to a direct-path load; aros-inference's Linux comparison: SNR 83–94 dB, correlation 1.0 on all seven cases | pass |
+| End to end: lease held until `InfReleaseModel` | lease valid while the model is loaded and generating; released after the model; both libraries expunge afterwards (nothing held), also after a refused load | pass |
+
+Known limitation of the integrated qualification (not a pass):
+- **Reuse of a resident inference.library by a second process.** When a process reads a model through inference.library and ends without expunging it, the next process that reads a model through the still-resident library traps in posixc or hangs. Two Shell commands in a row show it, for example `Passarela ASSESS smollm` then `Passarela ASSESS piper`. The defect belongs to inference.library, is present on its `main` before E2, and reproduces without Passarela. It is recorded there as [ISSUE-0029](https://github.com/JJDSNT/aros-inference/blob/e2-model-query/AI_context/issues/ISSUE-0029.md), priority pending, with its reproduction and diagnosis hypotheses; the owner decided not to start the fix within Express.
+- The E2 checks isolate it: each assessment runs in its own boot, and each consumer client expunges inference.library when it ends. This is a test isolation measure, not a solution: a real Shell session meets the limitation.
+- The check `sequence` keeps the failing case and reports it as `KNOWN`, apart from the functional verdict, so that the fix can be validated.
+
 ## Next action
 
-- Owner review: accept E1 with the large-file item open until a large-file-capable volume exists for the hosted target, or ask for that volume first.
-- Then E2: the Inference model query (aros-inference, its own issue), followed by the optional Passarela adapter and the consumer path.
+- Owner review of E2 with the known limitation.
+- Then E3: the Zune/MUI viewer.

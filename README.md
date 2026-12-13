@@ -22,8 +22,9 @@ Hosted x86_64, with the qualified pair in `~/aros-sdk` (`AROS_SDK` selects anoth
     make hosted-x86_64          # Libs/passarela.library, C/Passarela, SDK headers
     make check-host             # portable core, with sanitizers (needs OpenSSL headers)
     make check-hosted-x86_64    # native checks in a private copy of the reference guest
+    make check-hosted-x86_64-e2 # E2 with inference.library (INFERENCE_ROOT: aros-inference, dialogue profile built)
 
-Outputs go to `.passarela-build/`. The `Passarela` command registers and inspects packages, for example `Passarela REGISTER piper Work:voice.onnx Work:voice.onnx.json ROLES=weights,config`. The catalog lives under the `PASSARELA:` assign.
+Outputs go to `.passarela-build/`. The `Passarela` command registers and inspects packages, for example `Passarela REGISTER piper Work:voice.onnx Work:voice.onnx.json ROLES=weights,config`. The catalog lives under the `PASSARELA:` assign. `Passarela ASSESS <alias>` asks inference.library (version 7 or later, when present) about each file; applications load a package through inference.library with `pas_inf_load` from `<passarela/inference.h>` (`-lpasinference`).
 
 ## Documentation
 
@@ -33,4 +34,4 @@ Outputs go to `.passarela-build/`. The `Passarela` command registers and inspect
 - [Roadmap](docs/roadmap.md)
 - [Security](docs/security.md)
 
-Status: Passarela Express (ISSUE-0001) in progress; E1 qualified on hosted x86_64 with one open item. License: [MIT](LICENSE).
+Status: Passarela Express (ISSUE-0001) in progress; E1 and E2 qualified on hosted x86_64, with documented limitations. License: [MIT](LICENSE).

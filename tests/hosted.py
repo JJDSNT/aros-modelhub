@@ -199,7 +199,7 @@ def main():
     # Boot 3: persistence after reboot; resolve and verify.
     text = boot(guest, "reboot", ["Assign PASSARELA: SYS:Passarela", "Passarela LIST",
                                   "Passarela RESOLVE smollm", "Passarela VERIFY piper",
-                                  "Passarela VERIFY jvscribe"], 900)
+                                  "Passarela VERIFY jvscribe", "Passarela ASSESS smollm"], 900)
     parts = sections(text)
     list_after = step(parts, "Passarela LIST")[0][0].strip()
     record("reboot: LIST identical to before reboot", list_after == list_before and bool(list_after))
@@ -209,6 +209,10 @@ def main():
     for alias in ("piper", "jvscribe"):
         out, rc = step(parts, f"Passarela VERIFY {alias}")[0]
         record(f"reboot: VERIFY {alias}", rc == "0" and out.count("integrity=verified") == 2, rc)
+    # No inference.library in this guest (E2): the assessment is unavailable.
+    out, rc = step(parts, "Passarela ASSESS smollm")[0]
+    record("no engine: ASSESS reports unavailable (rc 5)", rc == "5" and
+           "result=unavailable" in out and "inference.library 7 or later is not available" in out, rc)
 
     # Boot 4: same size, same date, other content (changed on Linux). The
     # quick check cannot see it; integrity verification does (D2).
