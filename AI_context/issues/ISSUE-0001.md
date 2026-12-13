@@ -1,6 +1,6 @@
 # ISSUE-0001 — ModelHub Express
 
-Status: planned; proposed decisions awaiting owner review (2026-12-13)
+Status: E1 in progress (2026-12-13); D1–D4 and D8 approved, D2 clarified
 Created: 2026-12-13
 
 ## Objective
@@ -59,7 +59,13 @@ Source findings, not executed tests.
 
 ## Proposed decisions
 
-Status: proposed, not yet approved. **A** marks decisions with relevant architectural consequences, presented for review before implementation.
+**A** marks decisions with relevant architectural consequences.
+
+Owner review (2026-12-13):
+- D1–D4 and D8 approved. D5–D7 and D9–D11 are followed as recorded.
+- D2 clarified: keep the quick availability and change check distinct from cryptographic integrity verification (see D2).
+- The MIT license is confirmed.
+- aros-inference ISSUE-0026 remains that project's next increment. The Inference changes required by E2 belong to ModelHub Express and do not wait for it.
 
 ### D1 (A) — Identity model
 
@@ -78,14 +84,22 @@ Future evolution:
 
 Rejected: file path as identity; single-file identity; identity that includes the location.
 
-### D2 (A) — Registration in place
+### D2 (A) — Registration in place; quick check distinct from integrity verification
 
 Registering a package hashes each file once, in bounded chunks, and records location, size and DOS datestamp. Nothing is copied.
 
-- Resolve performs a cheap metadata check and reports one of: `ok`, `modified`, `missing` or `offline`. `offline` means the volume is absent; requesters are suppressed with `pr_WindowPtr = -1`.
-- An explicit verify operation, or a resolve flag, rehashes the file.
-- The documentation states that metadata checks are not cryptographic proof.
-- `Referenced` remains a storage class beside `managed` (MM2). Managed copies later add the full immutability guarantee.
+Two distinct checks, reported in separate fields of the API and of the index records. Neither stands in for the other.
+
+- **Quick check (availability and change)** runs on every resolve. It compares size and datestamp with the registration record and reports one of:
+  - `unchanged`;
+  - `modified`;
+  - `missing`;
+  - `offline`: the volume is absent; requesters are suppressed with `pr_WindowPtr = -1`.
+
+  `unchanged` means only that the metadata matches. It is never reported as integrity.
+- **Integrity verification (cryptographic)** runs only when requested, by an explicit verify operation or a resolve flag. It rehashes the content and reports `verified` or `mismatch`, with the time of verification. Otherwise integrity is reported as `unverified`, with the time of the last verification, if any.
+
+`Referenced` remains a storage class beside `managed` (MM2). Managed copies later add the full immutability guarantee.
 
 Rejected:
 - Copying into a store: that is MM2 and outside the Express scope.
@@ -299,6 +313,10 @@ Asynchronous job API, evidence persistence, catalog notifications, multiple volu
 
 Demonstrate each delivery with real functional evidence and relevant regression tests. Record target, build, test results, limitations and commit references. Update current_state.md as work progresses; record bugs and deferred work in their respective trackers. No implementation or qualification has been performed yet.
 
+## Progress
+
+- 2026-12-13: decisions approved; E1 step 1 started.
+
 ## Next action
 
-The owner reviews D1–D4 and D8, schedules the Inference change, and confirms the MIT license. Then E1 step 1.
+E1 step 1: build skeleton, genmodule, pair checks, SHA-256 linkage and vectors.
