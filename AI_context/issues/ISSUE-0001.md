@@ -1,6 +1,6 @@
 # ISSUE-0001 — ModelHub Express
 
-Status: planned
+Status: planned; proposed decisions awaiting owner review (2026-12-13)
 Created: 2026-12-13
 
 ## Objective
@@ -21,6 +21,284 @@ Before implementation, study the existing project documentation in full, includi
 
 Keep the first increment focused on the three functional deliveries. Downloads, import/copy/storage management, updates, removal, remote models and KITTY integration are outside this increment unless an essential prerequisite is identified and agreed. The original roadmap remains unchanged.
 
+Owner direction (2026-12-13): preserve the documented responsibilities; changes to Inference are acceptable when they make E2 functional, reusable and coherent with the architecture; introduce no permanent architectural limitation to simplify the first increment; keep implementation proportional to the three deliveries.
+
+## Investigation findings (2026-12-13)
+
+Source findings, not executed tests.
+
+- **Target and SDK.** Only hosted x86_64 has a qualified pair: `~/aros-sdk/hosted-x86_64/current` → `2026-12-12-37ec9a91d0-image` (AROS `37ec9a91d0`, GCC 10.5.0). Its `guest/Developer` provides:
+  - mbedtls 3.6.7 headers and static `libmbedcrypto.a`. `sha256.o` depends only on `mbedtls_platform_zeroize`, but `platform_util.o` also pulls `gmtime` and `mbedtls_free`, which matter inside a shared library.
+  - `dos64.library` (`Seek64`, `GetFileSize64`, `SetFileSize64`, `GetFilePosition64`). `FileInfoBlock` sizes are 32-bit.
+  - muimaster, Zune and NList/NListview classes, plus expat and zlib.
+  - No SQLite and no C JSON library.
+  - No genmodule binary. aros-inference builds genmodule from a pinned AROS source archive.
+- **Inference loading.**
+  - `InfLoadModelFile(backend, format, path)` handles only GGUF v3 (llama.cpp) and ORT format files.
+  - ncnn, SNN and MNIST models load from memory through `InfLoadModel(bytes)`.
+  - llama.cpp loads with `use_mmap = false`, and ORT reads the whole file. Neither keeps the file open after load, but Inference exposes no property saying so.
+  - Both backends already compute a pure estimate from the artifact (`read_metadata` + `estimate` for GGUF; file size for ORT), kept separate from `admit`. ADR 0002 lists a feasibility query as "kept possible, not implemented".
+- **Consumer packages are multi-file.** The real fixtures in `aros-inference/tests/hosted-fixtures.tsv` include Piper (`.onnx` + `.onnx.json`) and JVscribe (`.onnx` + `tokens.txt`). The ORT-format files used at runtime are derived from those `.onnx` files. Sapience research (model-artifact-lifecycle) describes package identity as the ordered roles and digests of every required file.
+- **Reusable patterns.**
+  - aros-inference: Makefile plus Python driver, pair fingerprinting, genmodule from a pinned archive, private writable guest copies for checks (`tests/e3/run_hosted.py`).
+  - aros-kitt: Zune application with checks under `xvfb-run -a`.
+
+## Gaps and contradictions found
+
+| # | Finding | Proposed handling |
+|---|---|---|
+| G1 | Architecture assumes immutable, content-addressed stored artifacts. Express excludes import and storage, so the files registered stay outside ModelHub control and can change. | D1, D2: identity separated from location; verification state explicit. |
+| G2 | The contract requires holding a lease "until all file use ends", but Inference does not report when a backend stops using a file. | D4: conservative rule; an Inference retention property is deferred. |
+| G3 | Contract operations 2–4 and MM7 presuppose an Inference model query. ADR 0002 keeps it possible but unimplemented. | D8: add the query to Inference. |
+| G4 | MM1 speaks of "local model identities", while architecture and Sapience research require multi-file packages. Single-file identity would be a permanent limitation. | D1: package identity covers all files from the start. |
+| G5 | The contract assigns parsing to Inference, while ModelHub must record format. Who identifies the format of a registered file is undefined. | D6: declared or magic-inferred, with evidence level; content parsing stays in Inference. |
+| G6 | Architecture requires asynchronous jobs with progress and cancellation. Hashing a large local file is long-running, but Express has no transfers. | D7: synchronous operation with a progress and cancel hook, wrappable by a later job API. |
+| G7 | The roadmap places the CLI at MM10 and the GUI at MM11. Express needs registration before MM10 and pulls a viewing subset of MM11 forward. The roadmap allows early CLI fixtures. | D9 |
+| G8 | E2 needs Inference changes, but the next Inference increment is already scheduled (ISSUE-0026, build system). | Owner scheduling decision. |
+| G9 | The MIT project license is still pending owner confirmation. | Confirm before the first code commit. |
+
+## Proposed decisions
+
+Status: proposed, not yet approved. **A** marks decisions with relevant architectural consequences, presented for review before implementation.
+
+### D1 (A) — Identity model
+
+Three layers, as `architecture.md` separates them:
+
+- **Artifact**: SHA-256 plus 64-bit size of one file's bytes.
+- **Package revision**: a canonical manifest listing the ordered files, each with its role, relative name and artifact identity, plus the declared package metadata. The package id is the SHA-256 of the canonical manifest. A package revision is immutable.
+- **Model name or alias**: a mutable pointer to a package revision.
+
+A **source record** (kind, origin, registration time) and a **location** (where the bytes are now) are kept outside the identity. In Express the only source kind is `local-reference`.
+
+Future evolution:
+- MM2 adds a managed location for the same artifact digests without changing package ids.
+- MM4–MM6 add source kinds with upstream revisions.
+- MM9 remote references are a distinct reference kind that never carries a local digest.
+
+Rejected: file path as identity; single-file identity; identity that includes the location.
+
+### D2 (A) — Registration in place
+
+Registering a package hashes each file once, in bounded chunks, and records location, size and DOS datestamp. Nothing is copied.
+
+- Resolve performs a cheap metadata check and reports one of: `ok`, `modified`, `missing` or `offline`. `offline` means the volume is absent; requesters are suppressed with `pr_WindowPtr = -1`.
+- An explicit verify operation, or a resolve flag, rehashes the file.
+- The documentation states that metadata checks are not cryptographic proof.
+- `Referenced` remains a storage class beside `managed` (MM2). Managed copies later add the full immutability guarantee.
+
+Rejected:
+- Copying into a store: that is MM2 and outside the Express scope.
+- Rehashing on every resolve: too costly for large models, especially on m68k.
+- No hashing: it breaks identity.
+
+### D3 (A) — Persistence
+
+Catalog root:
+- The default root is the logical assign `MODELHUB:`, which will also hold the future content store.
+- A catalog-open tag can override it, for tests and future volumes.
+- The library never creates assigns. A missing root is a clear error.
+
+Layout:
+- `Catalog/Packages/<package sha256>.manifest`: immutable, content-addressed text manifests. They are verified against their name when read.
+- `Catalog/Index.<generation>`: the small mutable index of aliases, locations and verification records.
+  - Each generation is written complete, with a trailing SHA-256.
+  - Open loads the highest valid generation and keeps the previous one.
+  - Stale temporaries are removed on open.
+  - Correctness does not rely on atomic or durable rename.
+
+Text format:
+- versioned header, UTF-8;
+- one `key value` per line, with escaping;
+- explicit size and count limits;
+- unknown keys tolerated;
+- endian-neutral.
+
+Rejected:
+- SQLite: absent from the SDK, an extra dependency, and a cost for m68k.
+- A binary format: endianness and debugging cost.
+- `ENV:`/`ENVARC:`: preference semantics and a RAM copy.
+
+### D4 (A) — Leases
+
+- A successful resolve returns a lease. It is an in-memory object holding an immutable snapshot of the package's paths, roles, digests and status.
+- Later catalog changes never invalidate a lease.
+- The library refuses expunge while leases exist.
+- Leases are not persisted: they end with their processes, and a reboot leaves none.
+- Integration rule: hold the lease until `InfReleaseModel`. This is correct today and stays correct for future backends that map files.
+- Future evolution: MM8 removal and garbage collection check leases. A later Inference "file retained after load" property could allow earlier release (follow-up).
+
+### D5 — SHA-256
+
+- Use mbedcrypto 3.6.7 from the SDK through an internal `mh_sha256` interface. This is the same library that MM0/MM4 TLS will use.
+- MM0 slice checks:
+  - library linkage without per-opener C runtime state, avoiding or replacing `platform_util.o`;
+  - FIPS 180-4 vectors;
+  - hosted throughput.
+- Fallback: a vendored implementation behind the same interface.
+- Reads use 64 KiB chunks and dos64 for sizes over 4 GiB.
+
+### D6 — Metadata
+
+Package fields:
+- display name;
+- modality: an open string, `unknown` by default;
+- license: declared, `unknown` by default;
+- provenance note and source record.
+
+File fields:
+- role, from an open vocabulary: `weights`, `tokenizer`, `config`, `vocabulary`, `other`;
+- format.
+
+Every value carries an evidence level: `declared`, `inferred` or `unknown`. Format is either declared or inferred from container magic only (GGUF v3; the ORT flatbuffer identifier); everything else is `unknown`.
+
+ModelHub does not parse model content. Descriptive metadata such as architecture and parameter count comes from Inference through E2 and is not persisted in Express. There is no universal schema before fixtures justify one.
+
+### D7 — Library API and implementation rules
+
+- genmodule library, version 0.x, with no ABI stability claim.
+- A catalog handle, size-tagged versioned structures, TagItem options and a `struct Hook` for progress and cancellation.
+- Operations (names illustrative): open/close catalog, register package, set alias, enumerate, describe, resolve → lease, lease file info, release lease, verify, assess (E2).
+- Uses Exec, DOS, dos64 and utility only; no C runtime inside the library.
+- Shared catalog state per root is protected by a SignalSemaphore. No lock is held while hashing or calling an adapter.
+- Hashing runs synchronously in the caller's task and stays bounded. An asynchronous job API arrives with the transfers in MM4.
+
+### D8 (A, cross-repository) — E2 integration
+
+1. **In aros-inference** (M6 experimental interface, implementing ADR 0002's feasibility query), add a model query.
+   - Input: backend or `AUTO`, format, path and configuration tags.
+   - Output: a size-tagged report containing:
+     - status `supported`, `unsupported` or `unknown`, with a reason;
+     - descriptive metadata where the backend parses it;
+     - the resource estimate (model, contiguous and session bytes), with unknown flags;
+     - an advisory verdict against the memory available now, with a timestamp.
+   - The query never loads a model or allocates weights.
+   - Implemented for llama.cpp, reusing `read_metadata` and `estimate`, and for ORT. Other backends report `unknown`.
+2. **In modelhub.library**, an optional Inference adapter:
+   - opens inference.library only when an assessment is requested;
+   - maps ModelHub formats to `INF_FORMAT_*`;
+   - returns an engine-tagged assessment with evidence: library version, backend, profile and time;
+   - reports `unavailable` when Inference is absent;
+   - persists nothing in Express (contract operation 6 is deferred).
+3. **Consumer path**: resolve alias → lease → assess → `InfLoadModelFile(path)`, or `InfLoadModel(bytes)` for memory-loaded formats → run → `InfReleaseModel` → release lease. This is demonstrated by a reusable client helper and checks.
+
+Rejected:
+- Resolve and load only, without an Inference change: it works, but leaves compatibility and MM7 empty.
+- ModelHub parsing GGUF/ORT itself: it violates Inference's authority.
+- A reverse dependency, with Inference opening ModelHub: forbidden by ADR 0002.
+
+The Inference change needs its own Inference issue, and a scheduling decision relative to ISSUE-0026.
+
+### D9 — Tools
+
+- **CLI fixture**: a minimal Shell `ModelHub` command (REGISTER, ALIAS, LIST, INFO, RESOLVE, VERIFY, ASSESS), as the roadmap allows ahead of MM10. It is not MM10 completion.
+- **E3 application**: a Zune `ModelHub` app showing a list, details, status and refresh, with compatibility on demand when the adapter is available.
+- Both use only the public API.
+
+### D10 — Build and tests
+
+- Makefile plus a small driver following the aros-inference pattern.
+- `AROS_SDK` defaults to the current pair.
+- genmodule is built from an AROS archive pinned to the pair revision `37ec9a91d0` and locked by SHA-256.
+- Builds are staged in the ignored `.modelhub-build/`.
+- Host unit tests (ASan/UBSan) cover the portable core.
+- AROS checks run on private guest copies; the GUI checks use `xvfb-run -a`.
+- Fixtures are acquired by hash from the locks of aros-inference.
+- No shared host resource is needed, so there is no WORKSPACES entry. Register one if that changes.
+
+### D11 — Target
+
+- Express qualifies hosted x86_64 only.
+- Code remains endian-neutral and m68k-conscious: explicit 64-bit types, bounded memory.
+- m68k qualification stays in MM13.
+
+## Plan per delivery
+
+### E1 — modelhub.library
+
+Roadmap points:
+- MM0 slice: SHA-256, dos64 file operations, genmodule build, bounded I/O; no HTTP/TLS.
+- MM1: register, list and resolve; survives restart; rejects malformed metadata.
+- MM3 subset: compound packages with roles, immutable revisions, safe paths, resolving a real model.
+- MM8 slice: lease objects only.
+- CLI fixture.
+
+Steps:
+1. Build skeleton, genmodule and pair checks; SHA-256 linkage and vectors.
+2. Portable core (canonical manifest, index generations, parser bounds) with host tests.
+3. Library: catalog, registration, aliases, enumeration, resolve and leases, verify.
+4. CLI fixture.
+5. Hosted qualification.
+
+Acceptance:
+- Host:
+  - SHA-256 vectors, including empty input and one million `a`;
+  - stable canonical manifest;
+  - the parser rejects malformed, oversized, duplicate-path, traversal, absolute-path and unknown-version input, and tolerates unknown keys.
+- Hosted AROS, packages:
+  - register SmolLM GGUF (1 file), Piper (2 files) and JVscribe (2 files), with digests equal to host `sha256sum`;
+  - alias, list and resolve;
+  - the catalog persists across guest reboots.
+- Hosted AROS, corruption and file state:
+  - a corrupted newest index generation makes open fall back to the previous one;
+  - a truncated or renamed manifest is rejected;
+  - a modified file reports `modified`, a deleted file `missing`, an unmounted volume `offline`, with no requester;
+  - verify detects changed content when size and date have been restored.
+- Hosted AROS, robustness:
+  - a file over 4 GiB is sized and hashed correctly, on a capable volume;
+  - cancelling during hashing leaves the catalog unchanged;
+  - an injected write failure preserves the previous index.
+- Hosted AROS, leases and concurrency:
+  - a lease survives alias changes;
+  - expunge is refused while a lease is open;
+  - two processes registering and resolving concurrently stay consistent.
+
+### E2 — ModelHub × Inference
+
+Roadmap points:
+- contract operations 2–5 (partial);
+- MM7 partial, with CPU profiles;
+- Inference M6 addition (D8).
+
+Ordering: depends on E1 steps 1–3. The Inference query can proceed in parallel after E1 step 1.
+
+Acceptance:
+- Inference:
+  - the query returns metadata and an estimate for SmolLM with no model allocation (`INFERENCE_TEST_ALLOCATIONS`);
+  - an unsupported architecture reports `unsupported`;
+  - an unknown format reports `unknown` or `unsupported`;
+  - the ORT estimate is reported;
+  - low memory yields an "insufficient" verdict with an unchanged estimate;
+  - existing Inference regressions pass unchanged.
+- ModelHub:
+  - assessing by alias reports `supported` with evidence;
+  - without inference.library the assessment reports `unavailable`, and all E1 checks still pass.
+- End to end:
+  - a resolved SmolLM generates the same deterministic tokens as a direct-path load;
+  - a resolved non-language package (Piper ORT plus config) loads and synthesizes through Inference;
+  - the lease is held until `InfReleaseModel`.
+
+### E3 — Zune/MUI viewer
+
+Roadmap point: MM11 viewing subset. Depends on the E1 API. It can proceed in parallel with E2.
+
+Acceptance:
+- The application lists the E1 fixture catalog through the API: name, format, modality, size and status.
+- Details show files, roles, digests, license and provenance.
+- `modified` and `missing` states are visible.
+- An empty catalog and a missing `MODELHUB:` show a clear message.
+- Refresh shows packages registered by the CLI.
+- On quit no lease remains and the library can be expunged.
+- Evidence: screenshots and a log marker under `xvfb-run -a`. Compatibility is shown on demand when Inference is present.
+
+## Deferred (see followup.md)
+
+Asynchronous job API, evidence persistence, catalog notifications, multiple volumes, unregister and removal, import and copy, an Inference file-retention property, format identification by Inference, m68k qualification.
+
 ## Qualification and tracking
 
 Demonstrate each delivery with real functional evidence and relevant regression tests. Record target, build, test results, limitations and commit references. Update current_state.md as work progresses; record bugs and deferred work in their respective trackers. No implementation or qualification has been performed yet.
+
+## Next action
+
+The owner reviews D1–D4 and D8, schedules the Inference change, and confirms the MIT license. Then E1 step 1.
