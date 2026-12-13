@@ -11,3 +11,7 @@ Record deferred findings with rationale, dependencies and links to relevant issu
 | Unregister/removal with lease checks; managed storage and import | Outside the Express scope | MM2, MM8 | ISSUE-0001 scope |
 | Catalog notifications, multiple storage volumes | Non-binding review candidates | MM8, MM11 | architecture-review-notes |
 | m68k qualification of the library | Express qualifies hosted x86_64 only | m68k pair, MM13 | ISSUE-0001 D11 |
+| Qualify a file over 4 GiB on a large-file-capable volume | Hosted emul-handler truncates sizes (BUG-0001) | A capable volume for the target | ISSUE-0001 E1 |
+| Disk-full fault injection for index and manifest writes | Only open failures are injected in E1 | A small volume or a fault hook | ISSUE-0001 E1 |
+| Enumeration pairs aliases with packages in O(aliases × packages) | Acceptable at Express scale; sorted index allows a linear merge | Catalog size evidence | ISSUE-0001 E1 |
+| Library calling convention for m68k (genmodule `cfunctionlist`, as aros-inference uses) | Register-based LVOs may be needed on m68k | m68k pair, MM13 | ISSUE-0001 D11 |

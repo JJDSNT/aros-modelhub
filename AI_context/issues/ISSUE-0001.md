@@ -316,7 +316,47 @@ Demonstrate each delivery with real functional evidence and relevant regression 
 ## Progress
 
 - 2026-12-13: decisions approved; E1 step 1 started.
+- 2026-12-13: E1 implemented and qualified on hosted x86_64, with one acceptance item blocked by the platform (see E1 status). Implementation commit `5ee4339`; evidence produced from the clean tree at `d3d9166`.
+
+## E1 status (2026-12-13)
+
+Target and build:
+- hosted x86_64, pair `2026-12-12-37ec9a91d0-image` (kernel `8e76fe85…`);
+- genmodule built from the AROS archive pinned in `ports/sources.tsv` (`641a9cda…`, identical to git `37ec9a91d0` `tools/genmodule`);
+- library linked with mbedcrypto `sha256.o` only, with no C runtime members (link map checked).
+
+Evidence: [`evidence/e1/2026-12-13-hosted-x86_64/`](../evidence/e1/2026-12-13-hosted-x86_64/summary.txt). Results:
+- `make check-host`: pass;
+- `make check-hosted-x86_64`: 32/32;
+- repeated three more times on the same day without failure.
+
+Acceptance:
+
+| Check | Result |
+|---|---|
+| Host: SHA-256 vectors; stable canonical manifest; rejection of malformed, oversized, duplicate, traversal and absolute names, CR/NUL, overflow and unknown version; unknown keys tolerated | pass; a mutation check showed the tests catch injected defects |
+| SHA-256 vectors on the SDK mbedcrypto, inside AROS | pass (mhcheck) |
+| SmolLM (1 file), Piper (2), JVscribe (2) registered; digests equal Linux `sha256sum`; alias, list, resolve | pass |
+| Catalog persists across guest reboots (identical LIST) | pass |
+| Corrupted or truncated newest index generation: previous one used; next write supersedes it | pass |
+| Newer index version: neither bypassed nor overwritten (`MH_UNSUPPORTED`) | pass |
+| Truncated manifest, or another package's manifest under the name: rejected; re-registering republishes | pass |
+| Quick check: `modified` on a size or date change, `missing` when deleted, `offline` for an unmounted volume, without a requester | pass |
+| D2: same size, same date, other content: quick check `unchanged`; verification `mismatch`, recorded; restored content verifies again and resets the baseline (mhcheck and the real Piper config) | pass |
+| Cancelling during hashing leaves the catalog unchanged; a failed index write keeps the previous generation; stale manifest temporaries removed | pass |
+| Leases survive alias replacement; expunge refused while a lease is open, allowed after release | pass |
+| Two processes registering concurrently (16 packages) stay consistent | pass |
+| File over 4 GiB sized and hashed on a capable volume | **not qualified**: the hosted volume is not large-file capable ([BUG-0001](../bugs.md)). The library refuses such a file explicitly (`MH_LARGE_FILE`) and records nothing; checked with a 5 GiB sparse file |
+| Disk full during an index write | not tested; covered only by the open-failure injection |
+
+Implementation notes:
+- The CLI uses AmigaDOS argument style: `REGISTER <alias> <path>... ROLES=… FORMATS=…`, since `ReadArgs` splits items at `=`. Its integrity switch is `HASH`, because a `VERIFY` switch captured the `VERIFY` action.
+- `MhGetLeaseStatus` was added so that clients can resolve with `MH_RESOLVE_ANY_STATE`, show the states of that operation and still obtain the library's strict verdict without hashing twice.
+- The quick check depends on the file system's timestamp resolution: one second on the hosted emul-handler. A same-size rewrite within that resolution is visible only to verification, consistent with D2.
+- AROS reports a missing volume and a missing file with the same error (205). `offline` is therefore decided from the DOS list.
+- Stale temporaries are removed at the next catalog write rather than at open, so read-only use (E3) never modifies the catalog. This is a deviation from the D3 wording.
 
 ## Next action
 
-E1 step 1: build skeleton, genmodule, pair checks, SHA-256 linkage and vectors.
+- Owner review: accept E1 with the large-file item open until a large-file-capable volume exists for the hosted target, or ask for that volume first.
+- Then E2: the Inference model query (aros-inference, its own issue), followed by the optional ModelHub adapter and the consumer path.

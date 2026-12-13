@@ -13,6 +13,16 @@ ModelHub aims to discover, acquire, verify, store, version and administer AI mod
 
 All modalities are in scope, including language, speech, vision, image/video generation and SNN. Remote model availability does not imply local installation or verified execution compatibility.
 
+## Build and test
+
+Hosted x86_64, with the qualified pair in `~/aros-sdk` (`AROS_SDK` selects another):
+
+    make hosted-x86_64          # Libs/modelhub.library, C/ModelHub, SDK headers
+    make check-host             # portable core, with sanitizers (needs OpenSSL headers)
+    make check-hosted-x86_64    # native checks in a private copy of the reference guest
+
+Outputs go to `.modelhub-build/`. The `ModelHub` command registers and inspects packages, for example `ModelHub REGISTER piper Work:voice.onnx Work:voice.onnx.json ROLES=weights,config`. The catalog lives under the `MODELHUB:` assign.
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)

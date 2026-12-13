@@ -2,11 +2,11 @@
 
 Updated: 2026-12-13
 
-- Project: AROS ModelHub.
-- Baseline: planning documentation; no implementation qualified.
-- Active increment: [ISSUE-0001 — ModelHub Express](issues/ISSUE-0001.md); delivery order E1 library, E2 Inference integration, E3 Zune/MUI application.
-- Status: technical investigation and plan recorded; proposed decisions D1–D11 await owner review. Those with architectural consequences are D1 identity, D2 in-place registration, D3 persistence, D4 leases and D8, an Inference model query plus an optional ModelHub adapter.
+- Project: AROS ModelHub. License: MIT.
+- Active increment: [ISSUE-0001 — ModelHub Express](issues/ISSUE-0001.md); delivery order E1 library, E2 Inference integration, E3 Zune/MUI application. Decisions D1–D11 are approved; D2 keeps the quick check distinct from integrity verification.
 - Target: hosted x86_64, pair `2026-12-12-37ec9a91d0-image` (`~/aros-sdk/hosted-x86_64/current`).
-- Blocking owner decisions: approve or amend D1–D4 and D8; schedule the Inference change relative to aros-inference ISSUE-0026; confirm the MIT license.
-- Next action after approval: E1 step 1, which covers the build skeleton, genmodule, pair checks, SHA-256 linkage and vectors.
-- No tests or implementation results yet.
+- E1 (`modelhub.library`, `ModelHub` CLI fixture): implemented in `5ee4339`.
+  - Host tests pass; the hosted qualification passes 32/32 (evidence in `evidence/e1/2026-12-13-hosted-x86_64/`).
+  - Open: qualification of a file over 4 GiB, because the hosted volume is not large-file capable ([BUG-0001](bugs.md)). The library refuses such files explicitly.
+- Build: `make hosted-x86_64`. Checks: `make check-host`, `make check-hosted-x86_64`.
+- Next action: owner review of E1 with that limitation; then E2 (Inference model query in aros-inference under its own issue, then the ModelHub adapter and the consumer path).

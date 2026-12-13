@@ -1,0 +1,11 @@
+size64-probe.c, built with ~/aros-sdk/hosted-x86_64/current/bin/x86_64-aros-gcc -O2 size64-probe.c -ldos64,
+run in a writable copy of the pair's guest (2026-12-13) with SYS:Large/large.bin a 5368721465-byte sparse file
+created on Linux:
+
+lock-missing-volume lock=0000000000000000 ioerr=205
+lock-missing-file ioerr=205
+open=0000000042aa0910
+GetFileSize64=1073754169
+Seek64 end=0
+GetFilePosition64=1
+fib_Size=1073754169
