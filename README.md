@@ -28,6 +28,7 @@ Outputs go to `.passarela-build/`. The `Passarela` command registers and inspect
 ## Documentation
 
 - [Architecture](docs/architecture.md)
+- [Inference–Passarela integration contract](docs/inference-passarela-contract.md)
 - [Research](docs/research.md)
 - [Roadmap](docs/roadmap.md)
 - [Security](docs/security.md)
