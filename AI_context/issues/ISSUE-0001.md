@@ -405,7 +405,7 @@ Functional results, approved:
 | Inference: unknown format | unknown format, memory-only format, backend/format mismatch: `unsupported`; garbage as GGUF or ORT: reason `INF_MALFORMED` | pass |
 | Inference: ORT estimate | Piper Faber: 144,303,040 bytes, 63,762,912 contiguous; support unknown | pass |
 | Inference: low memory gives `insufficient`, estimate unchanged | as above; with a model loaded the verdict is `busy` | pass |
-| Inference: existing regressions unchanged | `core`, `language`, `language-reuse`, `language-admission` (five cases) pass on the branch; `tts` and `stt` (ORT): pending | pass for the profiles run |
+| Inference: existing regressions unchanged | `core`, `language`, `language-reuse`, `language-admission` (five cases) pass on the branch; `tts` and `stt` (ORT) pass | pass |
 | Passarela: assessment by alias reports supported with evidence | `ASSESS smollm`: supported, inference.library 7.0, llama.cpp CPU, scalar, architecture llama, estimate, verdict fits | pass |
 | Passarela: without inference.library, `unavailable`, E1 unchanged | E1 qualification 33/33, including `ASSESS` rc 5 `unavailable`; pascheck step `assess-without-engine` | pass |
 | End to end: resolved SmolLM gives the same deterministic tokens as a direct-path load | 16 tokens equal to the direct load and to the golden tokens of aros-inference E4 | pass |
