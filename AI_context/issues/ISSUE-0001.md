@@ -9,13 +9,13 @@ Deliver a first functional vertical increment of ModelHub, preserving its long-t
 
 ## Deliveries (in order)
 
-- E1 — Native modelhub.library: a functional, tested library providing the minimum model catalog capabilities required by the increment.
-- E2 — Integration with inference.library: establish working communication and discover/list actual local models already available to Inference. Preserve component independence and the documented responsibility boundaries.
-- E3 — Native Zune/MUI application: consume modelhub.library and display the actual local models made available through the integration.
+- E1 — Functional native modelhub.library.
+- E2 — Functional integration between ModelHub and Inference, in accordance with the existing project documentation.
+- E3 — Functional native Zune/MUI application for viewing local models.
 
 ## Planning responsibility
 
-Before implementation, read docs/roadmap.md and the architecture, integration contract and related documentation. Inspect the relevant Inference implementation and target SDK. Identify which roadmap points, partial milestones and prerequisites are necessary for each delivery. Record the resulting plan, dependencies, decisions and acceptance checks here. Do not assume that any entire milestone must be completed solely because it relates to a delivery. Select implementation mechanisms based on investigation, not on a predetermined design in this tracker.
+Before implementation, study the existing project documentation in full, including docs/roadmap.md, the architecture and the integration contract. The existing documentation is the authority for component responsibilities and integration design; this tracker defines delivery outcomes, not a new architecture. Record any gaps or contradictions and present them for review rather than assuming architectural decisions. Inspect the relevant Inference implementation and target SDK. Identify which roadmap points, partial milestones and prerequisites are necessary for each delivery. Record the resulting plan, dependencies, decisions and acceptance checks here. Do not assume that any entire milestone must be completed solely because it relates to a delivery. Select implementation mechanisms based on investigation, not on a predetermined design in this tracker.
 
 ## Scope
 
