@@ -20,4 +20,4 @@ All modalities are in scope, including language, speech, vision, image/video gen
 - [Roadmap](docs/roadmap.md)
 - [Security](docs/security.md)
 
-Status: planning only; no implementation or qualified backend support yet. Proposed project license: MIT, pending owner confirmation.
+Status: ModelHub Express (ISSUE-0001) in progress; nothing qualified yet. License: [MIT](LICENSE).

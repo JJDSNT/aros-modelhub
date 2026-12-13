@@ -1,0 +1,299 @@
+/* ModelHub: minimal Shell command over modelhub.library (ISSUE-0001 E1,
+ * early CLI fixture ahead of MM10). Uses only the public API.
+ *
+ *   ModelHub REGISTER <alias> <path>... [ROLES=r1,r2...] [FORMATS=f1,f2...]
+ *            [MODALITY=] [LICENSE=] [PROVENANCE=]
+ *
+ * ROLES and FORMATS are comma lists aligned with the paths; an empty or
+ * missing entry means role "other" and an inferred or unknown format.
+ *   ModelHub ALIAS <alias> TO=<alias|package id> [REPLACE]
+ *   ModelHub LIST
+ *   ModelHub INFO <alias|package id> [HASH]
+ *   ModelHub RESOLVE <alias|package id> [HASH]
+ *   ModelHub VERIFY <alias|package id>
+ *
+ * HASH verifies content integrity (rehash); VERIFY is RESOLVE HASH.
+ * ROOT=<path> selects another catalog root than MODELHUB:. CTRL-C cancels
+ * hashing. Return code 0 on success, 10 when the package is unavailable,
+ * modified or fails verification, 20 on other errors. */
+
+#include <dos/datetime.h>
+#include <dos/dos.h>
+#include <exec/types.h>
+#include <proto/dos.h>
+#include <proto/exec.h>
+#include <proto/modelhub.h>
+#include <utility/hooks.h>
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+struct Library *ModelHubBase;
+
+static const char template[] =
+    "ACTION/A,NAME,FILES/M,ROOT/K,ROLES/K,FORMATS/K,MODALITY/K,LICENSE/K,PROVENANCE/K,TO/K,HASH/S,REPLACE/S";
+enum { A_ACTION, A_NAME, A_FILES, A_ROOT, A_ROLES, A_FORMATS, A_MODALITY, A_LICENSE, A_PROVENANCE, A_TO, A_HASH,
+       A_REPLACE, A_COUNT };
+
+static const char *const availability_names[] = {"unchecked", "unchanged", "modified", "missing",
+                                                 "offline"};
+static const char *const integrity_names[] = {"unverified", "verified", "mismatch"};
+static const char *const evidence_names[] = {"unknown", "declared", "inferred"};
+
+static const char *name_of(const char *const *names, ULONG count, ULONG value)
+{
+    return value < count ? names[value] : "?";
+}
+
+static void hex(const UBYTE *digest, char *text)
+{
+    static const char digits[] = "0123456789abcdef";
+    for (int i = 0; i < 32; ++i) {
+        text[2 * i] = digits[digest[i] >> 4];
+        text[2 * i + 1] = digits[digest[i] & 15];
+    }
+    text[64] = 0;
+}
+
+static void date_text(const struct DateStamp *stamp, char *text, size_t size)
+{
+    if (!stamp->ds_Days && !stamp->ds_Minute && !stamp->ds_Tick) {
+        snprintf(text, size, "never");
+        return;
+    }
+    char day[LEN_DATSTRING], time[LEN_DATSTRING];
+    struct DateTime dt = {*stamp, FORMAT_INT, 0, NULL, (STRPTR)day, (STRPTR)time};
+    if (DateToStr(&dt))
+        snprintf(text, size, "%s %s", day, time);
+    else
+        snprintf(text, size, "?");
+}
+
+static IPTR progress_entry(struct Hook *hook, APTR object, APTR message)
+{
+    (void)hook;
+    (void)object;
+    (void)message; /* struct MhProgress */
+    return (SetSignal(0, SIGBREAKF_CTRL_C) & SIGBREAKF_CTRL_C) != 0;
+}
+
+static struct Hook progress_hook = {{NULL, NULL}, (HOOKFUNC)progress_entry, NULL, NULL};
+
+static int fail(LONG status)
+{
+    printf("status %s\n", (const char *)MhStatusText(status));
+    return status == MH_UNAVAILABLE || status == MH_MODIFIED || status == MH_INTEGRITY ? RETURN_ERROR
+                                                                                    : RETURN_FAIL;
+}
+
+/* Splits a comma list in place into at most count entries; returns the
+ * number of entries, or count + 1 when there are more. */
+static ULONG split_list(char *list, char **entries, ULONG count)
+{
+    ULONG n = 0;
+    while (list) {
+        char *comma = strchr(list, ',');
+        if (comma)
+            *comma++ = 0;
+        if (n == count)
+            return count + 1;
+        entries[n++] = *list ? list : NULL;
+        list = comma;
+    }
+    return n;
+}
+
+static int do_register(struct MhCatalog *catalog, IPTR *args)
+{
+    STRPTR *items = (STRPTR *)args[A_FILES];
+    ULONG count = 0;
+    while (items && items[count])
+        ++count;
+    if (!args[A_NAME] || !count) {
+        printf("REGISTER needs an alias and at least one file\n");
+        return RETURN_FAIL;
+    }
+    struct MhFileSpec *files = calloc(count, sizeof(*files));
+    char **roles = calloc(count, sizeof(*roles)), **formats = calloc(count, sizeof(*formats));
+    char *role_list = args[A_ROLES] ? strdup((const char *)args[A_ROLES]) : NULL;
+    char *format_list = args[A_FORMATS] ? strdup((const char *)args[A_FORMATS]) : NULL;
+    int rc = RETURN_OK;
+    if (!files || !roles || !formats || (args[A_ROLES] && !role_list) ||
+        (args[A_FORMATS] && !format_list))
+        rc = RETURN_FAIL;
+    else if (split_list(role_list, roles, count) > count ||
+             split_list(format_list, formats, count) > count) {
+        printf("more ROLES or FORMATS entries than files\n");
+        rc = RETURN_FAIL;
+    }
+    if (rc == RETURN_OK) {
+        for (ULONG i = 0; i < count; ++i) {
+            files[i].size = sizeof(files[i]);
+            files[i].path = items[i];
+            files[i].role = (CONST_STRPTR)roles[i];
+            files[i].format = (CONST_STRPTR)formats[i];
+        }
+        struct MhPackageSpec spec = {sizeof(spec), (CONST_STRPTR)args[A_NAME],
+                                     (CONST_STRPTR)args[A_MODALITY], (CONST_STRPTR)args[A_LICENSE],
+                                     (CONST_STRPTR)args[A_PROVENANCE], count, files};
+        struct MhPackageId id;
+        const LONG status = MhRegister(catalog, &spec, &progress_hook, &id);
+        if (status == MH_OK) {
+            char text[65];
+            hex(id.digest, text);
+            printf("registered %s %s\n", (const char *)args[A_NAME], text);
+        } else {
+            rc = fail(status);
+        }
+    }
+    free(format_list);
+    free(role_list);
+    free(formats);
+    free(roles);
+    free(files);
+    return rc;
+}
+
+static int do_alias(struct MhCatalog *catalog, IPTR *args)
+{
+    if (!args[A_NAME] || !args[A_TO]) {
+        printf("ALIAS needs an alias and TO=<alias|package id>\n");
+        return RETURN_FAIL;
+    }
+    struct MhLease *lease;
+    LONG status = MhResolve(catalog, (CONST_STRPTR)args[A_TO], MH_RESOLVE_ANY_STATE, NULL, &lease);
+    if (status != MH_OK)
+        return fail(status);
+    struct MhPackageInfo info = {sizeof(info)};
+    status = MhGetPackageInfo(lease, &info);
+    if (status == MH_OK)
+        status = MhSetAlias(catalog, (CONST_STRPTR)args[A_NAME], &info.id,
+                            args[A_REPLACE] ? MH_ALIAS_REPLACE : 0);
+    MhReleaseLease(lease);
+    if (status != MH_OK)
+        return fail(status);
+    char text[65];
+    hex(info.id.digest, text);
+    printf("alias %s %s\n", (const char *)args[A_NAME], text);
+    return RETURN_OK;
+}
+
+static int do_list(struct MhCatalog *catalog)
+{
+    struct MhEnumeration *list;
+    LONG status = MhEnumerate(catalog, &list);
+    if (status != MH_OK)
+        return fail(status);
+    struct MhEntry entry = {sizeof(entry)};
+    ULONG count = 0;
+    for (ULONG i = 0; MhGetEntry(list, i, &entry) == MH_OK; ++i, ++count) {
+        char text[65];
+        hex(entry.id.digest, text);
+        printf("entry %s %s\n", entry.alias ? (const char *)entry.alias : "-", text);
+    }
+    printf("entries %lu\n", (unsigned long)count);
+    MhFreeEnumeration(list);
+    return RETURN_OK;
+}
+
+static void print_lease(struct MhLease *lease)
+{
+    struct MhPackageInfo info = {sizeof(info)};
+    char text[65], when[64];
+    if (MhGetPackageInfo(lease, &info) != MH_OK)
+        return;
+    hex(info.id.digest, text);
+    date_text(&info.registered, when, sizeof(when));
+    printf("package %s\n", text);
+    printf("alias %s\n", info.alias ? (const char *)info.alias : "-");
+    printf("modality %s (%s)\n", (const char *)info.modality,
+           name_of(evidence_names, 3, info.modality_evidence));
+    printf("license %s (%s)\n", (const char *)info.license,
+           name_of(evidence_names, 3, info.license_evidence));
+    printf("provenance %s\n", info.provenance ? (const char *)info.provenance : "-");
+    printf("source %s registered %s\n", (const char *)info.source, when);
+    printf("files %lu bytes %llu\n", (unsigned long)info.file_count,
+           (unsigned long long)info.total_bytes);
+    for (ULONG i = 0; i < info.file_count; ++i) {
+        struct MhFileInfo f = {sizeof(f)};
+        if (MhGetFileInfo(lease, i, &f) != MH_OK)
+            break;
+        hex(f.sha256, text);
+        date_text(&f.last_verified, when, sizeof(when));
+        printf("file %lu %s role=%s format=%s(%s) bytes=%llu sha256=%s\n", (unsigned long)i,
+               (const char *)f.name, (const char *)f.role, (const char *)f.format,
+               name_of(evidence_names, 3, f.format_evidence), (unsigned long long)f.bytes, text);
+        printf("  path %s\n", f.path ? (const char *)f.path : "-");
+        printf("  availability=%s integrity=%s last=%s verified-at=%s\n",
+               name_of(availability_names, 5, f.availability),
+               name_of(integrity_names, 3, f.integrity),
+               name_of(integrity_names, 3, f.last_integrity), when);
+    }
+}
+
+/* Resolves with every state reported, prints it, and fails with the strict
+ * verdict of the library when a file is unavailable, modified or fails
+ * verification. INFO only reports. */
+static int do_resolve(struct MhCatalog *catalog, IPTR *args, ULONG flags, int report_only)
+{
+    if (!args[A_NAME]) {
+        printf("a package alias or id is required\n");
+        return RETURN_FAIL;
+    }
+    struct MhLease *lease;
+    LONG status = MhResolve(catalog, (CONST_STRPTR)args[A_NAME], flags | MH_RESOLVE_ANY_STATE,
+                            &progress_hook, &lease);
+    if (status != MH_OK)
+        return fail(status);
+    print_lease(lease);
+    status = report_only ? MH_OK : MhGetLeaseStatus(lease);
+    MhReleaseLease(lease);
+    if (status != MH_OK)
+        return fail(status);
+    printf("status %s\n", report_only ? "ok" : "resolved");
+    return RETURN_OK;
+}
+
+int main(void)
+{
+    IPTR args[A_COUNT] = {0};
+    struct RDArgs *rd = ReadArgs((CONST_STRPTR)template, args, NULL);
+    if (!rd) {
+        PrintFault(IoErr(), (CONST_STRPTR) "ModelHub");
+        return RETURN_FAIL;
+    }
+    int rc = RETURN_FAIL;
+    ModelHubBase = OpenLibrary((CONST_STRPTR)MODELHUB_NAME, 0);
+    if (!ModelHubBase) {
+        printf("cannot open %s\n", MODELHUB_NAME);
+        FreeArgs(rd);
+        return RETURN_FAIL;
+    }
+    struct TagItem tags[] = {{MHA_Root, args[A_ROOT]}, {TAG_DONE, 0}};
+    struct MhCatalog *catalog;
+    LONG status = MhOpenCatalog(args[A_ROOT] ? tags : NULL, &catalog);
+    if (status != MH_OK) {
+        rc = fail(status);
+    } else {
+        const char *action = (const char *)args[A_ACTION];
+        if (!strcasecmp(action, "REGISTER"))
+            rc = do_register(catalog, args);
+        else if (!strcasecmp(action, "ALIAS"))
+            rc = do_alias(catalog, args);
+        else if (!strcasecmp(action, "LIST"))
+            rc = do_list(catalog);
+        else if (!strcasecmp(action, "INFO"))
+            rc = do_resolve(catalog, args, args[A_HASH] ? MH_RESOLVE_VERIFY : 0, 1);
+        else if (!strcasecmp(action, "RESOLVE"))
+            rc = do_resolve(catalog, args, args[A_HASH] ? MH_RESOLVE_VERIFY : 0, 0);
+        else if (!strcasecmp(action, "VERIFY"))
+            rc = do_resolve(catalog, args, MH_RESOLVE_VERIFY, 0);
+        else
+            printf("unknown action %s\n", action);
+        MhCloseCatalog(catalog);
+    }
+    CloseLibrary(ModelHubBase);
+    FreeArgs(rd);
+    return rc;
+}
