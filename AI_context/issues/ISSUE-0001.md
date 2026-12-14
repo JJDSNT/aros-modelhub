@@ -131,6 +131,8 @@ Rejected:
 
 ### D3 (A) — Persistence
 
+**Historical Express decision, superseded for future implementation on 2026-12-14:** see [accepted local model stores ADR](../../docs/adr/0001-local-model-stores.md). Replace PASSARELA: and provisional text persistence with MODELS:, OCI/ModelPack and SQLite; no legacy migration/fallback requirement. Preserve evidence below; SDK absence of SQLite is a qualification task, not a permanent rejection. D1 package identity must follow standard managed manifests rather than preserve provisional Express package IDs.
+
 Catalog root:
 - The default root is the logical assign `PASSARELA:`, which will also hold the future content store.
 - A catalog-open tag can override it, for tests and future volumes.

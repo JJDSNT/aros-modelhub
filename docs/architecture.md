@@ -10,6 +10,8 @@ Separate source identity/revision, immutable artifact digest, installed package 
 
 Store blobs by SHA-256; manifests reference blobs; stage downloads on the destination volume, verify before publication, recover interrupted transactions, retain old version until new one commits. Use leases or equivalent coordination to prevent deletion while consumers use files. Garbage collect only unreferenced, unleased content. Do not assume symlinks, atomic rename durability or large-file support on every filesystem. Stream bounded chunks and use checked 64-bit sizes and offsets.
 
+The accepted storage direction is [OCI Image Layout, ModelPack, SQLite and MODELS: multiassigns](adr/0001-local-model-stores.md). It supersedes Express persistence decisions. Each physical managed root is independently interoperable; catalog federation and directed writes are native Passarela responsibilities. No mandatory remote service or container runtime.
+
 ## Integration
 Expose immutable package resolution to inference.library, agents and workflows. Keep remote catalog discovery separate from execution transport; inference.library controls execution and egress. No automatic model conversion or code execution. Conversion tools may be integrated explicitly later. CLI and GUI use the same service contracts. Optional DNS-SD discovery is not authentication.
 

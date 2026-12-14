@@ -2,12 +2,17 @@
 
 Planning only. Each milestone must deliver a demonstrable capability and regression evidence, not merely a report. Order is a proposal; independent adapters can progress in parallel after contracts stabilize. No implementation authorization is implied.
 
+## Owner priorities (2026-12-14)
+
+1. Complete modular, intelligent incremental build infrastructure: inspect existing progress, qualify dependency-aware rebuilds and reproducible clean builds.
+2. Adopt the [local model store architecture](adr/0001-local-model-stores.md), using existing gates below. Preserve the previously recorded inference ISSUE-0029 fix before E3 qualification. Do not claim either priority complete without evidence.
+
 | Gate | Functional outcome and acceptance |
 |---|---|
-| MM0 | Pin protocols, SDK and dependencies; prove bounded HTTP/TLS, SHA-256 and filesystem operations on target benches. |
-| MM1 | Native catalog registers, lists and resolves local model identities; survives restart; rejects malformed metadata. |
-| MM2 | Content store imports verified blobs, deduplicates identical bytes and recovers interrupted writes; tests disk full and corruption. |
-| MM3 | Import compound model packages with dependencies, immutable revisions and safe paths; resolve a real local model for a consumer. |
+| MM0 | Inventory existing ports, qualify SQLite VFS, candidate OCI parsers, filesystem capabilities and HTTP client choice; pin protocols, SDK and dependencies; prove bounded HTTP/TLS, SHA-256 and filesystem operations on target benches. |
+| MM1 | Native SQLite-backed complementary catalog under MODELS: supports federated reads and directed writes; registers, lists and resolves local model identities; survives restart; rejects malformed metadata. |
+| MM2 | OCI Image Layout content store imports verified blobs, deduplicates identical bytes and recovers interrupted writes; tests disk full and corruption. |
+| MM3 | Import ModelPack compound model packages with dependencies, immutable revisions and safe paths; resolve a real local model for a consumer. |
 | MM4 | Hugging Face adapter discovers and installs pinned model revision with progress, cancel, auth and resume where supported. |
 | MM5 | OCI/ModelPack adapter installs a reference-generated package; validates manifest, media types and digests. |
 | MM6 | Ollama registry adapter resolves and imports supported model layers and configuration; rejects unsupported layouts. |

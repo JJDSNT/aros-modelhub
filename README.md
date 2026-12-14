@@ -24,13 +24,15 @@ Hosted x86_64, with the qualified pair in `~/aros-sdk` (`AROS_SDK` selects anoth
     make check-hosted-x86_64    # native checks in a private copy of the reference guest
     make check-hosted-x86_64-e2 # E2 with inference.library (INFERENCE_ROOT: aros-inference, dialogue profile built)
 
-Outputs go to `.passarela-build/`. The `Passarela` command registers and inspects packages, for example `Passarela REGISTER piper Work:voice.onnx Work:voice.onnx.json ROLES=weights,config`. The catalog lives under the `PASSARELA:` assign. `Passarela ASSESS <alias>` asks inference.library (version 7 or later, when present) about each file; applications load a package through inference.library with `pas_inf_load` from `<passarela/inference.h>` (`-lpasinference`).
+Outputs go to `.passarela-build/`. The `Passarela` command registers and inspects packages, for example `Passarela REGISTER piper Work:voice.onnx Work:voice.onnx.json ROLES=weights,config`. The current Express implementation uses `PASSARELA:`; the accepted next architecture replaces it with `MODELS:` (including multiassigns), OCI Image Layout, ModelPack and SQLite. No legacy fallback is required. `Passarela ASSESS <alias>` asks inference.library (version 7 or later, when present) about each file; applications load a package through inference.library with `pas_inf_load` from `<passarela/inference.h>` (`-lpasinference`).
 
 ## Documentation
 
 - [Architecture](docs/architecture.md)
 - [Inference–Passarela integration contract](docs/inference-passarela-contract.md)
 - [Research](docs/research.md)
+- [Accepted local model store architecture](docs/adr/0001-local-model-stores.md)
+- [Storage and packaging ecosystem research](docs/research/model-storage-and-packaging-ecosystem.md)
 - [Roadmap](docs/roadmap.md)
 - [Security](docs/security.md)
 

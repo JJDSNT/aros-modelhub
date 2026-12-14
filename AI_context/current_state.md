@@ -14,3 +14,7 @@ Updated: 2026-12-13
   - Known limitation: a second process cannot reuse a resident inference.library (aros-inference ISSUE-0029, priority pending, present before E2). The checks isolate it per boot and keep a reproduction (`KNOWN`).
 - Build: `make hosted-x86_64`. Checks: `make check-host`, `make check-hosted-x86_64`, `make check-hosted-x86_64-e2` (aros-inference dialogue profile in `INFERENCE_ROOT`, and uv).
 - Next action: root-cause fix of aros-inference ISSUE-0029 (priority, owner decision 2026-12-13); E3 (Zune/MUI viewer) may be implemented in parallel, qualified after the fix.
+
+## Owner priorities (2026-12-14)
+- First: modular, intelligent incremental build; progress must be checked against current implementation, not assumed complete.
+- Second: [accepted model storage architecture](../docs/adr/0001-local-model-stores.md); [research](../docs/research/model-storage-and-packaging-ecosystem.md). Adapt Express persistence without legacy fallback. Existing ISSUE-0029/E3 qualification dependency remains. No implementation or qualification claimed by this documentation update.
