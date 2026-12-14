@@ -30,3 +30,5 @@ Priorities: (1) verify and complete modular intelligent incremental build, (2) q
 Owner-approved coexistence refinement: conventional models and isolated managed OCI stores under MODELS: (provisional Passarela/ child), optional in-place cataloging, ownership-safe GC and independent Inference. See ADR and ISSUE-0002. Qualification pending; no implementation claimed.
 
 Renumbering supersedes the prior E4–E9 plan; traceability in ISSUE-0002. No new MM gates or implementation claims.
+
+Inference intervention checkpoints recorded in ISSUE-0002 and linked technical review: E5/E7 conventional, E9–E11 compound assessment, E12 leases, E13 hybrid. Documentation only; no new milestones or code changes.
