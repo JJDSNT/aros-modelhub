@@ -17,3 +17,17 @@ Expose immutable package resolution to inference.library, agents and workflows. 
 
 ## Discovery and access configuration
 Passarela is a central discovery and catalog layer for local artifacts, downloadable models and remotely executable models. Its configuration scope includes model sources, provider identities, endpoint references, aliases and access metadata. A configured source may expose model references to inference.library, agents, workflows and other consumers through optional integration, avoiding duplicate registration. Remote execution references do not imply ownership or management of remote weights or infrastructure. Discovery may use source adapters or optional backend queries. inference.library retains authority over execution transport, backend selection, runtime parameters, compatibility, credentials used for execution and data egress. Direct configuration and independent operation remain supported; catalog presence does not grant execution permission. The precise configuration and credential-sharing contracts remain subject to qualification.
+
+## Internal composition and reuse
+
+Internal responsibility boundaries (not separate public libraries or frozen ABI):
+
+| Boundary | Responsibility | Reuse direction |
+|---|---|---|
+| Management | Lifecycle, jobs, aliases, resolution and leases | Native coordination |
+| Catalog | Per-root SQLite, external registrations, federation and directed writes | Existing SQLite and integrated SQL-store references |
+| Store | OCI layout, immutable blobs, verification, publication and recovery | Compatible upstream storage modules |
+| Package | ModelPack descriptors, roles and safe materialization | OCI parsers and archive/codec libraries |
+| Distribution | Source adapters, auth, streaming, cancellation and resume | Integrated OCI client and shared HTTP/TLS |
+
+An upstream subsystem may cover several boundaries if compatible with the accepted standards. Keep dependency details private, modules independently testable and builds incremental. Reconcile catalog and store without assuming shared atomic transactions. Return raw weights directly when supported; materialize only when necessary. Distribution is optional locally. Inference remains independent. Avoid duplicate parsers, transports and hashing implementations unless justified by evidence.

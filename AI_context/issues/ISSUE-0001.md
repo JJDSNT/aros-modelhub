@@ -427,3 +427,7 @@ Owner decision, 2026-12-13, after the E3 impact assessment (a single long-lived 
 - E2 is consolidated with the known limitation recorded above.
 - Priority: root-cause fix of aros-inference ISSUE-0029, in aros-inference, bounded to that defect. No workaround in Passarela and no artificial restriction on the library's lifecycle.
 - E3 (Zune/MUI viewer, scope unchanged) may be implemented in parallel; its final qualification follows the ISSUE-0029 fix, and then includes the E2 `sequence` check without isolation.
+
+## Post-Express implementation direction (2026-12-14)
+
+Preserve historical evidence and Express delivery scope. Accepted ADR supersedes D3 and managed identity implications of D1. Adapt to MODELS: and standard managed store without legacy fallback or migration. Preserve registration in place, quick check versus cryptographic verification and leases. Plan subsequent work under existing gates, not expanded Express criteria. Compare integrated ports/selective reuse/native composition and record qualification evidence. Build modularization first; ISSUE-0029/E3 dependency unchanged.

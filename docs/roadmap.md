@@ -25,3 +25,7 @@ Planning only. Each milestone must deliver a demonstrable capability and regress
 | MM13 | Integrated qualification: hosted x86_64 and m68k management profiles, large-file capable volumes, security/fault regression, bounded resources, packaging and ABI review. |
 
 Final demonstration: discover and install models from independent sources, verify and reuse shared content, resolve a compatible model to inference.library, select a remote model without local weights, update and roll back, and recover from interrupted downloads. Include at least language and non-language model packages. No requirement that m68k execute large models locally. Publishing OCI artifacts and external conversion tooling are future candidates, not initial gates.
+
+## Implementation guidance — first review (2026-12-14)
+
+Keep MM0–MM13 and their acceptance criteria. Qualify dependencies just in time, not all ports upfront. MM0: inventory SDK and compare integrated ports, selective reuse and native composition as a dependency graph. MM1: SQLite VFS and catalog, study integrated SQL stores. MM2: OCI layout, publication/recovery, study ORAS and oci-image-store. MM3: ModelPack fixtures, archive reuse, raw and compound model resolution. MM4: shared transfer infrastructure. MM5: qualify oci-c and cross-test ORAS/modctl. MM6: reuse compatible OCI parsing/transfer without a second store. MM7: native paths and leases without unnecessary copies. MM8: reconciliation, rollback and GC fault tests. MM9–MM13 unchanged. Build modularization remains first priority; preserve ISSUE-0029/E3 dependency.

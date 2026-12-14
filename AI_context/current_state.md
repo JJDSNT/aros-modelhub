@@ -18,3 +18,7 @@ Updated: 2026-12-13
 ## Owner priorities (2026-12-14)
 - First: modular, intelligent incremental build; progress must be checked against current implementation, not assumed complete.
 - Second: [accepted model storage architecture](../docs/adr/0001-local-model-stores.md); [research](../docs/research/model-storage-and-packaging-ecosystem.md). Adapt Express persistence without legacy fallback. Existing ISSUE-0029/E3 qualification dependency remains. No implementation or qualification claimed by this documentation update.
+
+## First documentation review (2026-12-14)
+
+Priorities: (1) verify and complete modular intelligent incremental build, (2) qualify integrated model infrastructure and adapt Express persistence, (3) continue existing functional gates. Compare direct subsystem ports, selective reuse and native composition. oci-c is a candidate, not a commitment. Preserve ISSUE-0029/E3 qualification dependency. Documentation only; no build or implementation completion claimed.

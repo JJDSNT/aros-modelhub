@@ -23,3 +23,7 @@ Reuse existing SDK components first, then maintained permissively licensed ports
 ## Sequencing
 
 First priority: modular, dependency-aware incremental build; verify actual progress and finish remaining work. Second: this storage/catalog direction within existing MM0–MM3/MM5/MM7/MM8 gates, preserving Express evidence and the existing inference defect/E3 qualification dependency. No new milestone or claim of completed implementation. See [research](../research/model-storage-and-packaging-ecosystem.md).
+
+## Reuse policy refinement (2026-12-14)
+
+Evaluate the entire dependency graph. Prefer existing qualified SDK components, then direct integrated subsystem ports, selective upstream reuse, or native composition following proven implementations; develop only remaining gaps. Compare retained useful code, adaptation/maintenance cost, license closure, maturity, security, CRT/runtime, footprint and target support. Qualify oci-c as a specialized acquisition candidate, not a mandatory dependency. Compare its reported curl/cJSON/libarchive dependencies with libwebsockets and libocispec/json-c; avoid duplicate parsers and HTTP stacks. Use compression/archive only when media types require it. Do not introduce Go/Rust runtimes solely for reference code without favorable native evidence. ORAS/modctl remain interoperability references. No change to accepted standards, ABI or gates.

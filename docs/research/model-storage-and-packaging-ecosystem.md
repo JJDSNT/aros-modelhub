@@ -36,3 +36,23 @@
 No complete portable C implementation covering all Passarela requirements was identified. Do not interpret this as proof none exists. Inventory SDK and existing ports; compare libocispec generated subset against simpler parser integration. Check native linkage/CRT rules, dependency size, memory, license compatibility with MIT, upstream maintenance, security fixes, reproducible pinning and host/native tests. Study ORAS for transfer and publication, modctl for ModelPack, KitOps for compound models, OCI modules for federation and SQL metadata. Do not port a large runtime solely to reuse a reference implementation.
 
 Validate 64-character digest filenames, dos64 APIs and actual large-file support (Express BUG-0001), SQLite VFS and locking, interrupted publication, offline volumes, safe extraction, digest validation and leases. Test raw GGUF and compound speech packages with native engine paths; no assumption that hash-named files always work. Keep catalog reconstruction separate from backup of external records. Compare libwebsockets and curl for auth, resume, TLS and streaming. Pin exact spec versions and cross-test with host reference tools. See [accepted direction](../adr/0001-local-model-stores.md).
+
+## Integrated implementations — first review (2026-12-14)
+
+Exploratory leads, not audited capabilities or mandatory dependencies. Verify upstream availability, pinned source, licenses, dependency closure, maintenance and native builds before adoption.
+
+| Candidate | Reported integration to verify | Direction |
+|---|---|---|
+| [oci-c](https://github.com/nubificus/oci-c) ([article](https://nubis-pc.eu/blog/fetch_models_in_c/)) | C, reported Apache-2.0, curl/cJSON/libarchive, OCI acquisition/auth/extraction | Specialized direct/selective port candidate; verify streaming, integrity, resume and safety; not complete catalog/store |
+| [LLMMan](https://docs.rs/llmman/latest/llmman/storage/oci/struct.OciStore.html) | Rust, ModelPack, streaming, refs, serde_json/tar; possible Go build dependencies | Model lifecycle reference; verify layout/index differences and GC; avoid execution scope |
+| [Bux OCI](https://docs.rs/bux-oci/latest/bux_oci/) | Rust, SQLite, blobs, oci-client, tar/flate2, VM rootfs | SQL/store integration reference, not registry; avoid VM code and incompatible layout |
+| [oci-image-store](https://docs.rs/oci-image-store/latest/oci_image_store/) | Rust, OCI layout, integrity, archive/layers, registry | Store reference; inspect Unix-specific extraction and dependencies |
+| [sqlite-objstore](https://github.com/augmem/sqlite-objstore) | Reported C/C++, SQL/file backends, modern CMake/toolchain | Verify availability and whether backend preserves OCI layout |
+| [Fossil](https://fossil-scm.org/) | C, SQLite, zlib, hashes, delta/history | Integration reference; own repository format, not suitable as model store |
+| [libostree](https://github.com/ostreedev/ostree) | C, immutable content, dedup, versions | Lifecycle reference; inspect GLib/platform/license |
+| [Nix](https://github.com/NixOS/nix) | C++, package store and dependency lifecycle | Reference; different semantics and broad dependencies |
+| [libmamba](https://github.com/mamba-org/mamba) | C++, resolution, transfer, extraction | Composition reference; Conda semantics differ |
+| [Go AROS lead](https://github.com/tomaszstaniak/go-aros) | Reported early target work, access/runtime unconfirmed | Do not assume modern Go compatibility from gccgo |
+| [Rust AROS lead](https://github.com/pomaros/rust-aros) | Reported port/application work, target/std unconfirmed | Verify actual crate graph and target support |
+
+Retain earlier ORAS, modctl, KitOps, docker/oci and ohseeeye/oci research. ocisqlite is a registry-oriented reference, not proof of a combined local OCI layout and SQL manager. Verify which ORAS layer supplies archive operations. No complete suitable C/C++ manager established. Integrated projects compose JSON, SQL, HTTP, crypto and archive/codec libraries with their own policies; favor this pattern when full ports bring incompatible layouts or unnecessary runtimes. Compare oci-c/libocispec parsing overlap and curl/libwebsockets transport overlap. Record pinned revisions, licenses, maintenance, feature coverage, retained code, adaptation costs, dependency graph and host/native evidence; document adoption/rejection/deferral. Raw ModelPack weights need not be archived or compressed. No native builds or comparative effort measurements performed.
