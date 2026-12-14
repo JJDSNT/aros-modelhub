@@ -5,7 +5,7 @@ Created: 2026-12-14
 
 ## Objective
 
-Deliver the first functional native local model manager using the accepted storage architecture. Continue E1–E3 with E4–E9, without replacing the authoritative MM0–MM13 roadmap or expanding the historical Express scope. Local operation must work offline; remote capabilities remain part of the long-term architecture.
+Deliver the first functional native local model manager using the accepted storage architecture. Continue E1–E3 with E4–E13, without replacing the authoritative MM0–MM13 roadmap or expanding the historical Express scope. Local operation must work offline; remote capabilities remain part of the long-term architecture.
 
 ## Entry conditions and sequencing
 
@@ -13,30 +13,58 @@ First verify and complete the modular, intelligent incremental build priority, w
 
 Read the architecture, local-store ADR, ecosystem research, security and integration contract. Follow SDK/workspace policies. Compare integrated subsystem ports, selective reuse and native composition as a dependency graph; record actual source, licenses, versions, footprint, linkage, tests and rationale. No candidate is mandatory.
 
-## Deliveries
+## Deliveries (renumbered, sequential)
+
+### Stage A — conventional local models
 
 | Delivery | Functional outcome | Existing gates |
 |---|---|---|
-| E4 — Infrastructure and ports | Inventory SDK and existing ports; select and qualify the initial dependency set with native build and regression evidence. Qualify further dependencies as required by later deliveries. | MM0 |
-| E5 — Definitive catalog | SQLite per-root catalog, MODELS: multiassign, federated reads, directed writes, registration in place, listing and resolution across restart. Replace provisional persistence without legacy fallback/migration. Test missing/offline/read-only roots, malformed metadata and VFS/locking. | MM1 |
-| E6 — Managed storage | Literal OCI Image Layout, verified streaming import, digest-based deduplication within each root, recoverable publication and catalog reconciliation. Test corruption, disk full, interruption, digest filenames and actual large-file capability. | MM2 |
-| E7 — Model packaging | Create ModelPack packages from native local models and import reference-generated packages; support simple and compound components, immutable revisions, safe materialization and direct raw paths where possible. Cross-test with host reference tools; reject unsupported media types and unsafe paths. | MM3, local slice of MM5 |
-| E8 — Local lifecycle | Install, verify, update, rollback, remove and lease-aware garbage collection. Preserve previous usable revisions on failure; test interrupted operations, concurrent use and removal, and catalog recovery. | MM8 local slice |
-| E9 — Functional integration | Evolve E2/E3 and CLI to use the definitive infrastructure; list, register/import, inspect, resolve, verify, update and remove local models through shared service contracts as appropriate. Demonstrate compatible execution through Inference, including compound model resolution, without mandatory dependencies or unnecessary copies. | MM7, MM10, MM11 local slices |
+| E4 — Fundamental infrastructure | Inventory SDK, qualify initial dependencies and native filesystem behavior; preserve modular incremental build priority. | MM0 |
+| E5 — Definitive catalog and discovery | SQLite per physical root, MODELS: multiassign, federated reads, directed writes, in-place registration and restart resolution. Design for all three modalities; qualify VFS, locking, malformed metadata, offline/read-only roots and reserved child collisions. | MM1 |
+| E6 — Conventional administration | Metadata, integrity verification, external ownership and unregister without deleting user files; exclude managed internals from discovery. | MM1, MM8 conventional slice |
+| E7 — Conventional integration | Evolve E2/E3, CLI and Zune/MUI; demonstrate conventional discovery, registration, inspection, resolution and compatible Inference execution offline, including direct loading without Passarela. | MM7/MM10/MM11 conventional slices |
+
+### Stage B — managed local models, preserving Stage A
+
+| Delivery | Functional outcome | Existing gates |
+|---|---|---|
+| E8 — Specialized infrastructure | Qualify additional ports and dependencies just in time; native locks, links, large-file capability, archive and OCI tooling. | MM0 |
+| E9 — Catalog extension | Extend the same catalog for managed identities, revisions, components and ownership; preserve external records and prior regressions. | MM1 |
+| E10 — Managed storage | Literal OCI Image Layout in isolated child (provisional Passarela/), verified streaming import, per-root deduplication, recoverable publication and reconciliation; disk full, corruption, interruption and digest filenames. | MM2 |
+| E11 — ModelPack | Create/import simple and compound packages, immutable revisions, safe materialization, raw paths where compatible; cross-test reference tools, reject unsafe paths/media; voluntary import preserves source. | MM3, local MM5 slice |
+| E12 — Managed lifecycle | Install, verify, update, rollback, remove and lease-aware GC; preserve usable revisions on failure, test concurrent use, recovery and external file isolation. | MM8 local slice |
+| E13 — Hybrid integration | Unified optional discovery without duplicate internal blobs; CLI/Zune and Inference integration for both modes, compound resolution with leases, offline and absent-Passarela conventional tests. | MM7/MM10/MM11 local slices |
+
+### Traceability to previous Express II numbering
+
+| Previous | Revised |
+|---|---|
+| E4 | E4, E8 |
+| E5 | E5, E9 |
+| E6 | E10 |
+| E7 | E11 |
+| E8 | E6, E12 |
+| E9 | E7, E13 |
+
+E1–E3 and MM0–MM13 remain unchanged. Stage A is an independently usable release checkpoint; Stage B is cumulative. Independent tasks may overlap without bypassing prerequisites.
+
+## Cumulative architecture: conventional, managed and remote
+
+Express II is a progressive implementation of the definitive architecture, not a disposable local-only design. From E4/E5, review catalog schema, model identity, component roles, revisions, source/location references, ownership, service contracts, CLI and UI against conventional files, managed packages and remote execution references. Identity is not a physical path; a model may have multiple locations. Remote references may have no local weights, digest or file path; represent unknown metadata honestly and distinguish acquisition sources from execution endpoints. Resolution contracts must be extensible beyond local paths without requiring remote execution implementation now. Keep credentials out of catalog evidence and retain Inference authority over execution and egress. External records and remote references do not confer ownership of files or infrastructure. Use additive schema evolution where feasible, with migration/recovery evidence when necessary; do not freeze ABI or build speculative adapters. At E5 review representative conventional, managed and remote records/contracts (design fixtures, not claims of implemented remote support); at E7 and E13 review extension compatibility and preserve prior functional regressions. Later MM4/MM5/MM6/MM9/MM12 must extend, not gratuitously replace, the qualified foundations.
 
 ## Remote capability policy
 
 - Mandatory: the local delivery works without a network, registry, cloud service or container runtime.
-- Opportunistic: retain and integrate remote acquisition capabilities naturally supplied by selected ports when incremental effort is small and local delivery is not delayed. For example, qualify OCI registry acquisition through oci-c or another selected implementation during E4–E9 if appropriate. No artificial removal of upstream remote capability; no unqualified feature claims.
+- Opportunistic: retain and integrate remote acquisition capabilities naturally supplied by selected ports when incremental effort is small and local delivery is not delayed. For example, qualify OCI registry acquisition through oci-c or another selected implementation during E4–E13 if appropriate. No artificial removal of upstream remote capability; no unqualified feature claims.
 - Before exposing remote acquisition, qualify TLS/hostname validation, credential scope, redirects, authentication, bounded streaming, digest/size verification, cancellation, interruption/recovery and resume where supported. Record actual MM5 coverage; local interoperability alone is not remote qualification.
 - Deferred by default: dedicated Hugging Face/Ollama adapters, remote execution endpoint catalog/discovery, and publishing to registries. Preserve MM4/MM5/MM6/MM9/MM12 and future publishing scope; no permanent architectural restrictions. Acquisition of weights for local use is distinct from remote execution references.
 
 ## Completion demonstration
 
+Stage A (E7): demonstrate conventional registration without copying, restart, multiassign discovery, integrity verification, CLI/Zune inspection, unregister without deleting source, and compatible execution offline with direct loading independent of Passarela. Stage B (E13): retain Stage A regressions and demonstrate the following integrated acceptance.
+
 On a qualified native bench, with networking unavailable, register an existing model without copying, create/import a managed simple and compound package, restart and resolve across MODELS: roots, inspect through CLI and Zune/MUI, execute a compatible model through Inference, verify, update, roll back and remove with lease-safe GC. Demonstrate deduplication and recovery from interrupted publication. Record language and non-language fixtures, actual filesystem limits (including BUG-0001), resource bounds and regression evidence. Do not claim unsupported large-file or target qualification. Optional remote acquisition has separate evidence and is not a completion prerequisite.
 
 This issue defines an approved delivery plan, not completed implementation, a frozen ABI, or automatic completion of entire MM gates. Record progress and remaining acceptance criteria in the tracker. Preserve independent Inference loading and all accepted architecture decisions.
 
-## Coexistence acceptance refinement (2026-12-14)
-
-E4: qualify reserved child identification, collision handling, native locks/links and filesystem behavior. E5: discover and catalog conventional models without ownership; federate both modes. E6: isolate literal OCI layout under each physical root's managed child (provisional Passarela/). E7: voluntary import/creation; preserve source files and conventional access. E8: unregister external records without deleting files; restrict destructive lifecycle/GC to managed ownership and protect leases. E9: demonstrate unified optional discovery without duplicate blob entries, direct conventional loading with Passarela absent, and managed resolution with lease. Test mixed roots, multiassign, offline/read-only roots and reserved-name collisions. No new gates; remote acquisition remains opportunistic.
+Coexistence acceptance is incorporated into the renumbered deliveries above. Test mixed roots, multiassign, offline/read-only roots and reserved-name collisions. Remote acquisition remains opportunistic.

@@ -25,6 +25,8 @@ Priorities: (1) verify and complete modular intelligent incremental build, (2) q
 
 ## Approved next increment — Express II (2026-12-14)
 
-[ISSUE-0002](issues/ISSUE-0002.md) defines E4–E9, local-first: infrastructure/ports, definitive catalog, managed storage, ModelPack creation/import, local lifecycle and integration. First verify and complete modular incremental build. Preserve ISSUE-0001 status/evidence and ISSUE-0029/E3 qualification dependency. Remote acquisition may be included when naturally supplied by qualified ports and without delaying local delivery; remote execution discovery remains future scope. Existing MM0–MM13 remain authoritative. Planning approved; no implementation or qualification claimed.
+[ISSUE-0002](issues/ISSUE-0002.md) defines E4–E13, local-first, with conventional checkpoint E7 and cumulative managed/hybrid checkpoint E13. E4/E5 foundations anticipate remote references without implementing remote execution. First verify and complete modular incremental build. Preserve ISSUE-0001 status/evidence and ISSUE-0029/E3 qualification dependency. Remote acquisition may be included when naturally supplied by qualified ports and without delaying local delivery; remote execution discovery remains future scope. Existing MM0–MM13 remain authoritative. Planning approved; no implementation or qualification claimed.
 
 Owner-approved coexistence refinement: conventional models and isolated managed OCI stores under MODELS: (provisional Passarela/ child), optional in-place cataloging, ownership-safe GC and independent Inference. See ADR and ISSUE-0002. Qualification pending; no implementation claimed.
+
+Renumbering supersedes the prior E4–E9 plan; traceability in ISSUE-0002. No new MM gates or implementation claims.
