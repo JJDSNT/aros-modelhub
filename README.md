@@ -37,3 +37,5 @@ Outputs go to `.passarela-build/`. The `Passarela` command registers and inspect
 - [Security](docs/security.md)
 
 Status: Passarela Express (ISSUE-0001) in progress; E1 and E2 qualified on hosted x86_64, with documented limitations. License: [MIT](LICENSE).
+
+Conventional model directories and isolated managed OCI stores coexist under MODELS:. Passarela can catalog conventional files in place; importing into managed storage is optional. See the accepted local-store ADR.

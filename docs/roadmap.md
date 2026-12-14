@@ -33,3 +33,5 @@ Keep MM0–MM13 and their acceptance criteria. Qualify dependencies just in time
 ## Express II — local-first delivery plan (2026-12-14)
 
 Owner-approved [ISSUE-0002 — Passarela Express II](../AI_context/issues/ISSUE-0002.md) sequences E4–E9: infrastructure/ports, definitive catalog, managed storage, ModelPack creation/import, local lifecycle, and functional integration. Build modularization remains first priority. Local offline functionality is mandatory; qualified remote acquisition may be incorporated opportunistically without delaying local delivery. Remote execution discovery and dedicated source adapters remain in the long-term roadmap. MM0–MM13 and their acceptance criteria are unchanged; Express delivers selected slices, not automatic completion of whole gates.
+
+Express II coexistence refinement: conventional files and segregated managed stores share MODELS:; E4–E9 acceptance is refined in ISSUE-0002 and the ADR. No mandatory import or reverse Inference dependency; existing MM gates unchanged.
