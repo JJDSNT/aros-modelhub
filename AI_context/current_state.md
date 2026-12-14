@@ -22,3 +22,7 @@ Updated: 2026-12-13
 ## First documentation review (2026-12-14)
 
 Priorities: (1) verify and complete modular intelligent incremental build, (2) qualify integrated model infrastructure and adapt Express persistence, (3) continue existing functional gates. Compare direct subsystem ports, selective reuse and native composition. oci-c is a candidate, not a commitment. Preserve ISSUE-0029/E3 qualification dependency. Documentation only; no build or implementation completion claimed.
+
+## Approved next increment — Express II (2026-12-14)
+
+[ISSUE-0002](issues/ISSUE-0002.md) defines E4–E9, local-first: infrastructure/ports, definitive catalog, managed storage, ModelPack creation/import, local lifecycle and integration. First verify and complete modular incremental build. Preserve ISSUE-0001 status/evidence and ISSUE-0029/E3 qualification dependency. Remote acquisition may be included when naturally supplied by qualified ports and without delaying local delivery; remote execution discovery remains future scope. Existing MM0–MM13 remain authoritative. Planning approved; no implementation or qualification claimed.
