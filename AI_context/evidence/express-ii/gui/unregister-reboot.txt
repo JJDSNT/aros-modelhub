@@ -1,0 +1,10 @@
+> Mount E4: FROM SYS:E4Mount
+rc=0
+> Passarela REFRESH gui ROOT=E4:Models CONVENTIONAL
+status not found
+rc=20
+> List E4:Models/fixture.onnx
+Directory "E4:Models" on Tuesday 12/15/26:
+fixture.onnx                  51 ---rw-d Today       14:55:21
+1 file - 1 block used
+rc=0

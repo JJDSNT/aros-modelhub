@@ -60,6 +60,20 @@ def main():
         return 1
     print("PASS Zune discovery and confirmed physical deletion of an unregistered file")
     print("PASS checksum button persisted verification through a guest restart")
+    if not snapshot(guest, mount, "unregister", ""):
+        return 1
+    display = os.environ.pop("DISPLAY")
+    try:
+        preserved = "List E4:Models/fixture.onnx"
+        result = hosted.sections(hosted.boot(guest, "inspect-unregister", [mount, inspect, preserved], 20))
+    finally:
+        os.environ["DISPLAY"] = display
+    output, rc = hosted.step(result, inspect)[0]
+    listing, file_rc = hosted.step(result, preserved)[0]
+    if rc == "0" or "not found" not in output or file_rc != "0" or "fixture.onnx" not in listing:
+        print(f"FAIL Zune unregistration did not preserve the source: {output} {listing}")
+        return 1
+    print("PASS Zune unregistration removed catalog metadata and preserved the source")
     print(f"PASS conventional Zune catalog and labeled statistics preview without Inference. Evidence: {hosted.OUT}")
     return 0
 
@@ -113,6 +127,16 @@ def snapshot(guest, mount, name, options):
                     process.wait(timeout=10)
                 except subprocess.TimeoutExpired:
                     print("FAIL Zune did not close after the window gadget was clicked")
+                    return False
+            if name == "unregister":
+                click(394, 524)
+                subprocess.run(["import", "-window", "root", hosted.OUT / "unregister-request.png"], check=True)
+                click(275, 322)  # Confirm unregistration
+                click(88, 52)  # Close the viewer
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    print("FAIL Zune did not close after confirming unregistration")
                     return False
             return True
         finally:
