@@ -16,3 +16,25 @@ For each defect, record an identifier, status, reproduction, affected target, ev
 - Passarela handling: hashing reads to the end of the file. When more bytes are read than the reported size, by whole multiples of 4 GiB, registration and verification fail with `PAS_LARGE_FILE` and the catalog is unchanged.
 - Regression: `tests/hosted.py`, check "large: refused on a volume without 64-bit sizes".
 - Resolution path: qualify large files on a large-file-capable volume (to be identified), or report the emul-handler issue upstream after confirming it against the AROS source.
+
+## BUG-0002 — AROS hosted stalls while opening Inference through the overlay lower layer
+
+Investigation paused. On the x86_64 hosted reference bench, a native probe disabled
+requesters and called DOS `Open()` on `SYS:Libs/inference.library`
+(23,157,416 bytes). The run stopped after printing “before Open” and exceeded
+the 10-second deadline. `Version FILE`, `LoadSeg` and `OpenLibrary` stalled
+on the same layer. With the same binary bind-mounted read-only over a
+placeholder in the merged view, the native probe opened it, read 64 bytes,
+and returned zero. The AROS handler and overlay interaction remain unverified
+at source level. Native AROS behavior remains unqualified.
+[Lower-layer output](evidence/express-ii/e7/overlay-lower-read.txt) ·
+[Read-only bind control](evidence/express-ii/e7/readonly-bind-read.txt)
+
+## Inference ISSUE-0029 — resident library uses the first consumer’s CRT context
+
+Investigation paused in Inference. This failure requires a successful
+library open and a second independent consumer of the resident library.
+It concerns the lifetime and ownership of the first opener’s per-task
+`posixc` context. The recovered Inference branch contains the CRT-owner
+variant. Final independent-consumer qualification remains open.
+[Inference issue record](https://github.com/JJDSNT/aros-inference/blob/codex/passarela-express-ii/AI_context/current_state.md)

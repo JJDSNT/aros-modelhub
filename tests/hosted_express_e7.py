@@ -33,15 +33,33 @@ def main():
     output = Path(tempfile.mkdtemp(prefix="express-e7-", dir=checks))
     client = output / "client"
     (client / "C").mkdir(parents=True)
+    (client / "Libs").mkdir()
+    (client / "Libs/inference.library").touch()
     subprocess.run([
         sdk / "bin/x86_64-aros-gcc", "-I", inference_stage / "Developer/include",
         inference / "tests/e4/conventional-path.c", "-o", client / "C/e7-direct",
     ], check=True)
-    models = {"smollm.gguf": hosted.fixtures()["smollm"][0]}
+    fixtures = hosted.fixtures()
+    models = {"smollm.gguf": fixtures["smollm"][0]}
+    piper_root = os.environ.get("E7_PIPER_REFERENCE")
+    cases = ("1", "2", "3a", "3b", "fast", "slow", "repeat")
+    piper_models = {}
+    if piper_root:
+        reference = Path(piper_root).resolve(strict=True)
+        piper_models = {
+            "faber.ort": reference / "pt_BR-faber-medium.basic.ort",
+            "faber.json": fixtures["piper-faber-config"][0],
+            **{f"{case}.in": reference / f"{case}.in" for case in cases},
+        }
+        for path in piper_models.values():
+            require(path)
+    # emul-handler times out opening this large shared library via the
+    # overlay lower layer. A read-only bind exposes the same build artifact.
+    library = {"Libs/inference.library": inference_stage / "Libs/inference.library"}
     direct = "e7-direct SYS:Models/smollm.gguf MODELS:smollm.gguf"
     hosted.OUT = output / "direct"
     hosted.OUT.mkdir()
-    guest = hosted.mount_guest(hosted.OUT, [client, inference_stage, sdk / "guest"], models)
+    guest = hosted.mount_guest(hosted.OUT, [client, inference_stage, sdk / "guest"], models, files=library)
     configure_memory(guest)
     direct_result = hosted.sections(hosted.boot(guest, "direct", [
         "MakeDir SYS:EmptyModels", "Assign MODELS: SYS:EmptyModels",
@@ -53,7 +71,8 @@ def main():
 
     hosted.OUT = output / "resolved"
     hosted.OUT.mkdir()
-    guest = hosted.mount_guest(hosted.OUT, [passarela_stage, inference_stage, sdk / "guest"], models)
+    guest = hosted.mount_guest(hosted.OUT, [client, passarela_stage, inference_stage, sdk / "guest"],
+                               {**models, **piper_models}, files=library)
     configure_memory(guest)
     mount, format_volume = prepare_afs(guest, hosted.OUT)
     register = "Passarela REGISTER smollm SYS:Models/smollm.gguf ROLES=weights ROOT=E4: CONVENTIONAL"
@@ -67,6 +86,23 @@ def main():
     report, rc = hosted.step(result, resolved)[0]
     hosted.record("catalog and native paths produce the same golden tokens",
                   rc == "0" and "E2 LANGUAGE PASS" in report and "E2 EXPUNGED PASS" in report, report.strip())
+    if piper_models:
+        register_piper = ("Passarela REGISTER piper SYS:Models/faber.ort SYS:Models/faber.json"
+                          " ROLES=weights,config FORMATS=ort,unknown ROOT=E4: CONVENTIONAL")
+        paths = " ".join(f"SYS:Models/{case}.in" for case in cases)
+        render = f"pasinfer piper piper MODELS:faber.ort {paths} CONVENTIONAL"
+        assessment = "Passarela ASSESS piper CONVENTIONAL"
+        piper = hosted.sections(hosted.boot(guest, "piper", [
+            mount, "Assign MODELS: E4:", "Assign MODELS: SYS:Models ADD",
+            register_piper, assessment, render,
+        ], 150))
+        report, rc = hosted.step(piper, assessment)[0]
+        hosted.record("ORT compatibility query reports a resource estimate",
+                      rc == "0" and "result=unknown" in report and "estimate context=" in report)
+        report, rc = hosted.step(piper, render)[0]
+        hosted.record("catalog and native paths produce identical Piper PCM",
+                      rc == "0" and "E2 PIPER PASS" in report and "E2 EXPUNGED PASS" in report,
+                      report.strip())
     summary = output / "summary.txt"
     summary.write_text("".join(f"{'PASS' if ok else 'FAIL'} {name}\n" for name, ok, _ in hosted.results))
     print(f"Evidence: {summary}")

@@ -54,6 +54,20 @@ SQLite writes require a volume with the qualified synchronization barrier.
 The hosted tests use AFS on a scratch image backed by `hostdisk.device`.
 Hosted `SYS:` uses a different handler and rejects the required barrier.
 
+### Zune viewer
+
+Open `Tools/Passarela CONVENTIONAL` to browse conventional models. Use
+`ROOT=Work:Models` for catalog changes. The viewer can refresh file status,
+verify checksums, select a location, forget confirmed missing locations,
+unregister models, and delete files after confirmation. The Discovered files
+tab can register a single-file model or delete a discovered file. Use the
+Shell interface to register a package with multiple components.
+
+Execution statistics shows unavailable values by default. Use **Toggle
+simulated example** or launch with `STATS DEMO` to show labeled sample values.
+[Catalog screenshot](AI_context/evidence/express-ii/gui/catalog.png) ·
+[Statistics preview](AI_context/evidence/express-ii/gui/statistics-demo.png)
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)
@@ -64,7 +78,11 @@ Hosted `SYS:` uses a different handler and rejects the required barrier.
 - [Roadmap](docs/roadmap.md)
 - [Security](docs/security.md)
 
-Status: Passarela Express (ISSUE-0001) in progress; E1 and E2 qualified on hosted x86_64, with documented limitations. License: [MIT](LICENSE).
+E1 and E2 are qualified on hosted x86_64 within the documented scope. The E3
+Zune viewer opens and browses conventional models independently. Its engine-backed
+compatibility exercise remains pending. E4–E6 conventional administration is
+qualified on hosted AFS. The final E7 integration qualification remains open.
+[Qualification record](AI_context/followup.md) · [MIT license](LICENSE)
 
 `Passarela ROOTS` lists the physical roots in the `MODELS:` multiassign. Conventional model directories and isolated managed OCI stores coexist under MODELS:. Passarela can catalog conventional files in place; importing into managed storage is optional. See the accepted local-store ADR.
 

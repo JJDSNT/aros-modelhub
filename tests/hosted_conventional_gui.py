@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Zune conventional catalog smoke test with Passarela as the only extra library."""
+import os
+from pathlib import Path
+import signal
+import subprocess
+import tempfile
+import time
+
+import hosted
+from hosted_sqlite import prepare_afs
+
+
+def main():
+    if not os.environ.get("DISPLAY"):
+        raise SystemExit("run under xvfb-run -a")
+    sdk = Path(os.environ.get("AROS_SDK", Path.home() / "aros-sdk/hosted-x86_64/current")).resolve(strict=True)
+    stage = hosted.BUILD / "conventional/library/stage"
+    if not (stage / "Tools/Passarela").is_file():
+        raise SystemExit("build first: make hosted-x86_64-conventional")
+    subprocess.run([Path.home() / "aros-sdk/tools/disk-check.sh", hosted.BUILD], check=True)
+    checks = hosted.BUILD / "checks"
+    checks.mkdir(parents=True, exist_ok=True)
+    hosted.OUT = Path(tempfile.mkdtemp(prefix="conventional-gui-", dir=checks))
+    guest = hosted.mount_guest(hosted.OUT, [stage, sdk / "guest"], {})
+    mount, format_disk = prepare_afs(guest, hosted.OUT)
+    (guest / "fixture").write_bytes(b"catalog fixture for independent Zune qualification\n")
+    register = "Passarela REGISTER gui E4:Models/fixture.onnx ROLES=weights FORMATS=onnx ROOT=E4:Models CONVENTIONAL"
+    # Format takes confirmation from stdin in the headless bootstrap. Under
+    # X11 it opens a console window and waits for an interactive keystroke.
+    display = os.environ.pop("DISPLAY")
+    try:
+        setup = hosted.sections(hosted.boot(guest, "setup", [
+            mount, format_disk, "MakeDir E4:Models", "Copy SYS:fixture E4:Models/fixture.onnx", register,
+        ], 20))
+    finally:
+        os.environ["DISPLAY"] = display
+    if hosted.step(setup, register)[0][1] != "0":
+        return 1
+    snapshots = (("catalog", ""), ("statistics-demo", "STATS DEMO"))
+    for name, options in snapshots:
+        if not snapshot(guest, mount, name, options):
+            return 1
+    print(f"PASS conventional Zune catalog and labeled statistics preview without Inference. Evidence: {hosted.OUT}")
+    return 0
+
+
+def snapshot(guest, mount, name, options):
+    view = guest / "viewer.log"
+    view.write_text("")
+    (guest / "S/Startup-Sequence").write_text("\n".join([
+        "FailAt 21", "Stack 262144", "Assign ENV: RAM:", "Assign T: RAM:", mount,
+        f"SYS:Tools/Passarela CONVENTIONAL ROOT=E4:Models SELECT=gui {options} >>SYS:viewer.log",
+        "C:Shutdown",
+    ]) + "\n")
+    bootlog = hosted.OUT / f"{name}.boot.log"
+    with bootlog.open("wb") as output:
+        process = subprocess.Popen(["./boot/linux/AROSBootstrap"], cwd=guest, stdin=subprocess.PIPE,
+                                   stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
+        try:
+            process.stdin.write(b"Execute S:Startup-Sequence\nEndCLI\n")
+            process.stdin.close()
+            deadline = time.monotonic() + 30
+            while "E3 WINDOW OPEN" not in view.read_text(errors="replace"):
+                if process.poll() is not None or time.monotonic() >= deadline:
+                    print(bootlog.read_text(errors="replace"))
+                    print(view.read_text(errors="replace"))
+                    return False
+                time.sleep(0.2)
+            report = view.read_text(errors="replace")
+            (hosted.OUT / f"{name}.log").write_text(report)
+            if ("E3 CATALOG ROWS 1\n" not in report or
+                ("DEMO" in options) != ("E3 STATISTICS DEMONSTRATION\n" in report)):
+                print(report)
+                return False
+            time.sleep(0.5)
+            subprocess.run(["import", "-window", "root", hosted.OUT / f"{name}.png"], check=True)
+            return True
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGKILL)
+            process.wait()
+
+
+if __name__ == "__main__":
+    hosted.enter_mount_namespace()
+    raise SystemExit(main())

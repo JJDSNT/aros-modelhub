@@ -13,7 +13,7 @@ def enter_mount_namespace():
         os.execvpe("unshare", ["unshare", "-Urm", sys.executable, *sys.argv], env)
 
 
-def mount_guest(output, layers, models, *, model_directory=None):
+def mount_guest(output, layers, models, *, model_directory=None, files=None):
     """Mount immutable inputs in precedence order and retain the writable layer."""
     upper = output / "upper"
     work = output / "overlay-work"
@@ -62,9 +62,17 @@ def mount_guest(output, layers, models, *, model_directory=None):
             subprocess.run(["mount", "--bind", source, target], check=True)
             mounted.append(target)
             subprocess.run(["mount", "-o", "remount,bind,ro", target], check=True)
+    for name, source in (files or {}).items():
+        target = guest / name
+        if not target.is_file():
+            raise FileNotFoundError(target)
+        subprocess.run(["mount", "--bind", source, target], check=True)
+        mounted.append(target)
+        subprocess.run(["mount", "-o", "remount,bind,ro", target], check=True)
     (output / "guest-manifest.json").write_text(json.dumps({
         "lower_layers": [str(layer) for layer in layers],
         "models": {name: str(path) for name, path in models.items()},
+        "bound_files": {name: str(path) for name, path in (files or {}).items()},
         "upper_layer": str(upper),
         "model_lower_layer": str(model_directory) if model_directory else None,
         "model_upper_layer": str(model_upper) if model_directory else None,

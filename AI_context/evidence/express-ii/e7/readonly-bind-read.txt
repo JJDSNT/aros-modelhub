@@ -1,0 +1,7 @@
+> e7-loader read
+loader step read started
+before Open
+after Open
+first read=64
+read=64 end=64
+rc=0

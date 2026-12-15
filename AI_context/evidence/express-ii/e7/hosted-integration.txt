@@ -1,0 +1,8 @@
+PASS direct: guest completed without crash
+PASS Inference native multiassign works with Passarela absent
+PASS resolved: guest completed without crash
+PASS actual GGUF registered in place
+PASS catalog and native paths produce the same golden tokens
+PASS piper: guest completed without crash
+PASS ORT compatibility query reports a resource estimate
+PASS catalog and native paths produce identical Piper PCM

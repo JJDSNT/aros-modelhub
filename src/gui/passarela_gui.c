@@ -37,6 +37,12 @@ static const char version[] __attribute__((used)) = "$VER: Passarela 0.3 (13.12.
 #define ID_VERIFY 4
 #define ID_UNREGISTER 5
 #define ID_DELETE 6
+#define ID_PLACEMENT 7
+#define ID_FORGET 8
+#define ID_DISCOVER 9
+#define ID_REGISTER_FILE 10
+#define ID_DELETE_FILE 11
+#define ID_DEMO 12
 
 struct Row {
     char name[72];
@@ -44,7 +50,9 @@ struct Row {
     char modality[32];
     char size[24];
     char status[24];
-    char key[72];   /* what PasResolve takes: alias, else the hex id */
+    char key[129];  /* alias, else the hex id */
+    struct PasPlacementId placement;
+    BOOL has_placement;
     char *details;  /* details text, AllocVec'd */
 };
 
@@ -52,7 +60,12 @@ static struct Row *rows;
 static ULONG row_count;
 
 static Object *app, *window, *list, *details, *message, *refresh_button, *assess_button;
-static Object *verify_button, *unregister_button, *delete_button;
+static Object *verify_button, *unregister_button, *delete_button, *placement_button, *forget_button;
+static Object *pages, *discovered_list, *alias_input, *discovery_button, *register_file_button;
+static Object *delete_file_button, *statistics, *demo_button;
+static BOOL statistics_demo;
+
+static const char *const page_titles[] = {"Model details", "Discovered files", "Execution statistics", NULL};
 static CONST_STRPTR selected_root;
 static BOOL conventional;
 
@@ -64,6 +77,19 @@ static LONG open_catalog(struct PasCatalog **catalog)
         {TAG_DONE, 0}
     };
     return PasOpenCatalog(tags, catalog);
+}
+
+static BOOL supports_conventional_admin(void)
+{
+    return PassarelaBase->lib_Version > 0 || PassarelaBase->lib_Revision >= 8;
+}
+
+static LONG resolve_row(struct PasCatalog *catalog, const struct Row *row, ULONG flags,
+                        struct PasLease **lease)
+{
+    if (row->has_placement && selected_root)
+        return PasResolveAt(catalog, (CONST_STRPTR)row->key, &row->placement, flags, NULL, lease);
+    return PasResolve(catalog, (CONST_STRPTR)row->key, flags, NULL, lease);
 }
 
 /* ---- text helpers ---- */
@@ -208,6 +234,16 @@ static void describe(struct PasLease *lease, struct Row *row)
     else
         snprintf(row->status, sizeof(row->status), "%s", name_of(availability_names, 5, worst));
     text_add(&t, "\nLibrary verdict: %s\n", (const char *)PasStatusText(PasGetLeaseStatus(lease)));
+    if (conventional && supports_conventional_admin()) {
+        struct PasLeaseOrigin origin = {.size = sizeof(origin)};
+        if (PasGetLeaseOrigin(lease, &origin) == PAS_OK) {
+            char token[65];
+            row->has_placement = TRUE;
+            row->placement = origin.placement;
+            hex(origin.placement.digest, token);
+            text_add(&t, "Catalog root: %s\nPlacement: %s\n", s(origin.root), token);
+        }
+    }
     row->details = t.data;
 }
 
@@ -291,14 +327,42 @@ static struct Row *selected(void)
     return row;
 }
 
+static void show_statistics(void)
+{
+    static char text[1440];
+    struct Row *row = selected();
+    snprintf(text, sizeof(text),
+             "\33bExecution statistics\33n\n"
+             "Model: %s\n\n"
+             "%s\n\n"
+             "Load time               %s\n"
+             "First-token latency     %s\n"
+             "Generation throughput   %s\n"
+             "Peak working memory     %s\n"
+             "Sessions completed      %s\n",
+             row ? row->name : "No model selected",
+             statistics_demo ? "DEMONSTRATION DATA - simulated example, not measured"
+                             : "Unavailable - execution statistics are not collected in this release",
+             statistics_demo ? "1.28 s" : "Unavailable",
+             statistics_demo ? "184 ms" : "Unavailable",
+             statistics_demo ? "12.4 tokens/s" : "Unavailable",
+             statistics_demo ? "186 MiB" : "Unavailable",
+             statistics_demo ? "12 (simulated)" : "Unavailable");
+    set(statistics, MUIA_Floattext_Text, (IPTR)text);
+}
+
 static void show_selected(void)
 {
     struct Row *row = selected();
     set(details, MUIA_Floattext_Text, (IPTR)(row && row->details ? row->details : ""));
     set(assess_button, MUIA_Disabled, row == NULL);
     set(verify_button, MUIA_Disabled, row == NULL);
-    set(unregister_button, MUIA_Disabled, !row || !conventional || !selected_root);
-    set(delete_button, MUIA_Disabled, !row || !conventional || !selected_root);
+    BOOL admin = row && conventional && selected_root && supports_conventional_admin();
+    set(unregister_button, MUIA_Disabled, !admin);
+    set(delete_button, MUIA_Disabled, !admin);
+    set(placement_button, MUIA_Disabled, !admin);
+    set(forget_button, MUIA_Disabled, !admin);
+    show_statistics();
 }
 
 /* Asks the engine about every file of the selected package and appends
@@ -313,7 +377,7 @@ static void assess(void)
     struct PasLease *lease;
     struct Text t = {0};
     text_add(&t, "%s", row->details ? row->details : "");
-    if (PasResolve(catalog, (CONST_STRPTR)row->key, PAS_RESOLVE_ANY_STATE, NULL, &lease) == PAS_OK) {
+    if (resolve_row(catalog, row, PAS_RESOLVE_ANY_STATE, &lease) == PAS_OK) {
         struct PasPackageInfo info = {sizeof(info)};
         PasGetPackageInfo(lease, &info);
         text_add(&t, "\n\33bCompatibility\33n\n");
@@ -360,6 +424,42 @@ static void assess(void)
     set(app, MUIA_Application_Sleep, FALSE);
 }
 
+static void next_placement(void)
+{
+    struct Row *row = selected();
+    struct PasCatalog *catalog;
+    if (!row || open_catalog(&catalog) != PAS_OK)
+        return;
+    struct PasPlacements placements = {.size = sizeof(placements)};
+    LONG status = PasGetPlacements(catalog, (CONST_STRPTR)row->key, &placements);
+    if (status == PAS_OK && placements.count < 2)
+        show_message("This package has one location.");
+    if (status == PAS_OK && placements.count >= 2) {
+        ULONG next = 0;
+        for (ULONG i = 0; i < placements.count; ++i) {
+            if (!memcmp(placements.ids[i].digest, row->placement.digest, sizeof(row->placement.digest))) {
+                next = (i + 1) % placements.count;
+                break;
+            }
+        }
+        struct PasLease *lease;
+        status = PasResolveAt(catalog, (CONST_STRPTR)row->key, &placements.ids[next],
+                              PAS_RESOLVE_ANY_STATE, NULL, &lease);
+        if (status == PAS_OK) {
+            FreeVec(row->details);
+            row->details = NULL;
+            row->format[0] = 0;
+            describe(lease, row);
+            PasReleaseLease(lease);
+            show_selected();
+            DoMethod(list, MUIM_List_Redraw, MUIV_List_Redraw_Active);
+        }
+    }
+    PasCloseCatalog(catalog);
+    if (status != PAS_OK)
+        show_message((const char *)PasStatusText(status));
+}
+
 static void administer(IPTR action)
 {
     struct Row *row = selected();
@@ -368,7 +468,7 @@ static void administer(IPTR action)
         return;
     struct PasLease *lease;
     ULONG flags = PAS_RESOLVE_ANY_STATE | (action == ID_VERIFY ? PAS_RESOLVE_VERIFY : 0);
-    LONG status = PasResolve(catalog, (CONST_STRPTR)row->key, flags, NULL, &lease);
+    LONG status = resolve_row(catalog, row, flags, &lease);
     if (status == PAS_OK && action == ID_VERIFY) {
         FreeVec(row->details);
         row->details = NULL;
@@ -381,7 +481,7 @@ static void administer(IPTR action)
         struct PasPackageInfo package = {.size = sizeof(package)};
         struct PasLeaseOrigin origin = {.size = sizeof(origin)};
         status = PasGetPackageInfo(lease, &package);
-        if (status == PAS_OK && action == ID_DELETE)
+        if (status == PAS_OK && (action == ID_DELETE || action == ID_FORGET))
             status = PasGetLeaseOrigin(lease, &origin);
         struct Text prompt = {0};
         char alias[sizeof(row->key)];
@@ -393,17 +493,25 @@ static void administer(IPTR action)
                 if (PasGetFileInfo(lease, i, &file) == PAS_OK)
                     text_add(&prompt, "%s\n", s(file.path));
             }
+        } else if (status == PAS_OK && action == ID_FORGET) {
+            text_add(&prompt, "Forget this location if a file is confirmed missing?\n"
+                              "Files and other locations will be preserved.");
         } else if (status == PAS_OK) {
             text_add(&prompt, "Remove the catalog registration for %s?\nThe files will be preserved.", alias);
         }
         PasReleaseLease(lease);
         if (status == PAS_OK && prompt.data) {
             IPTR request_args[] = {(IPTR)prompt.data};
-            const char *button = action == ID_DELETE ? "Delete|Cancel" : "Unregister|Cancel";
+            const char *button = action == ID_DELETE ? "Delete|Cancel" :
+                                 action == ID_FORGET ? "Forget|Cancel" : "Unregister|Cancel";
             if (MUI_RequestA(app, window, 0, (STRPTR)"Passarela", (STRPTR)button,
                              (STRPTR)"%s", request_args) == 1) {
-                status = action == ID_DELETE ? PasDeletePlacement(catalog, &package.id, &origin.placement)
-                                             : PasUnregister(catalog, (CONST_STRPTR)alias);
+                if (action == ID_DELETE)
+                    status = PasDeletePlacement(catalog, &package.id, &origin.placement);
+                else if (action == ID_FORGET)
+                    status = PasForgetMissingPlacement(catalog, (CONST_STRPTR)alias, &origin.placement);
+                else
+                    status = PasUnregister(catalog, (CONST_STRPTR)alias);
                 refresh();
             }
         }
@@ -412,6 +520,86 @@ static void administer(IPTR action)
     PasCloseCatalog(catalog);
     if (status != PAS_OK)
         show_message((const char *)PasStatusText(status));
+}
+
+static IPTR add_discovered(struct Hook *hook, APTR object, APTR message)
+{
+    (void)hook;
+    (void)object;
+    const struct PasDiscoveredFile *candidate = message;
+    DoMethod(discovered_list, MUIM_List_InsertSingle, (IPTR)candidate->path, MUIV_List_Insert_Bottom);
+    return (SetSignal(0, 0) & SIGBREAKF_CTRL_C) != 0;
+}
+
+static void discover_models(void)
+{
+    struct PasCatalog *catalog;
+    DoMethod(discovered_list, MUIM_List_Clear);
+    if (!conventional || !supports_conventional_admin()) {
+        show_message("File discovery is available in conventional mode.");
+        return;
+    }
+    LONG status = open_catalog(&catalog);
+    if (status == PAS_OK) {
+        struct Hook hook = {.h_Entry = (HOOKFUNC)add_discovered};
+        status = PasDiscoverConventional(catalog, &hook);
+        PasCloseCatalog(catalog);
+    }
+    if (status == PAS_OK)
+        show_message("Discovered paths are candidates. Select one to register or delete it.");
+    else
+        show_message((const char *)PasStatusText(status));
+}
+
+static void administer_discovered(BOOL remove)
+{
+    CONST_STRPTR path = NULL;
+    DoMethod(discovered_list, MUIM_List_GetEntry, MUIV_List_GetEntry_Active, (IPTR)&path);
+    if (!path) {
+        show_message("Select a discovered file first.");
+        return;
+    }
+    struct PasCatalog *catalog;
+    LONG status = open_catalog(&catalog);
+    if (status != PAS_OK) {
+        show_message((const char *)PasStatusText(status));
+        return;
+    }
+    if (remove) {
+        IPTR arguments[] = {(IPTR)path};
+        if (MUI_RequestA(app, window, 0, (STRPTR)"Delete discovered file",
+                         (STRPTR)"Delete|Cancel", (STRPTR)"Permanently delete %s?", arguments) == 1) {
+            status = PasDeleteDiscovered(catalog, path);
+        } else {
+            status = PAS_CANCELED;
+        }
+    } else if (!selected_root) {
+        show_message("Choose a physical catalog with ROOT= before registering.");
+        PasCloseCatalog(catalog);
+        return;
+    } else {
+        IPTR alias = 0;
+        GetAttr(MUIA_String_Contents, alias_input, &alias);
+        if (!alias || !*(const char *)alias) {
+            show_message("Enter a catalog alias for the file.");
+            PasCloseCatalog(catalog);
+            return;
+        }
+        struct PasFileSpec file = {.size = sizeof(file), .path = path,
+                                   .role = (CONST_STRPTR)"weights"};
+        struct PasPackageSpec package = {.size = sizeof(package), .alias = (CONST_STRPTR)alias,
+                                         .file_count = 1, .files = &file};
+        struct PasPackageId id;
+        status = PasRegister(catalog, &package, NULL, &id);
+    }
+    PasCloseCatalog(catalog);
+    if (status == PAS_OK) {
+        refresh();
+        discover_models();
+        show_selected();
+    } else if (status != PAS_CANCELED) {
+        show_message((const char *)PasStatusText(status));
+    }
 }
 
 /* ---- list display ---- */
@@ -443,8 +631,9 @@ static struct Hook display_hook = {{NULL, NULL}, (HOOKFUNC)display_function, NUL
 
 int main(void)
 {
-    IPTR args[4] = {0};
-    struct RDArgs *rd = ReadArgs((CONST_STRPTR)"SELECT/K,ASSESS/S,CONVENTIONAL/S,ROOT/K", args, NULL);
+    IPTR args[6] = {0};
+    struct RDArgs *rd = ReadArgs((CONST_STRPTR)"SELECT/K,ASSESS/S,CONVENTIONAL/S,ROOT/K,STATS/S,DEMO/S",
+                                args, NULL);
     if (!rd) {
         PrintFault(IoErr(), (CONST_STRPTR)"Passarela");
         return RETURN_FAIL;
@@ -458,6 +647,7 @@ int main(void)
 
     conventional = args[2] != 0;
     selected_root = (CONST_STRPTR)args[3];
+    statistics_demo = args[5] != 0;
 
     app = ApplicationObject,
         MUIA_Application_Title, (IPTR)"Passarela",
@@ -484,20 +674,60 @@ int main(void)
                         MUIA_List_DisplayHook, (IPTR)&display_hook,
                     End,
                 End,
-                Child, ListviewObject,
+                Child, pages = RegisterObject,
+                    MUIA_Register_Titles, (IPTR)page_titles,
                     MUIA_Weight, 60,
-                    MUIA_Listview_Input, FALSE,
-                    MUIA_Listview_List, details = FloattextObject,
-                        ReadListFrame,
-                        MUIA_Floattext_Text, (IPTR)"",
+                    Child, VGroup,
+                        Child, ListviewObject,
+                            MUIA_Listview_Input, FALSE,
+                            MUIA_Listview_List, details = FloattextObject,
+                                ReadListFrame,
+                                MUIA_Floattext_Text, (IPTR)"",
+                            End,
+                        End,
+                        Child, HGroup,
+                            Child, refresh_button = SimpleButton("_Refresh"),
+                            Child, assess_button = SimpleButton("_Assess compatibility"),
+                            Child, verify_button = SimpleButton("_Verify checksum"),
+                            Child, placement_button = SimpleButton("_Next location"),
+                        End,
+                        Child, HGroup,
+                            Child, forget_button = SimpleButton("_Forget missing location"),
+                            Child, unregister_button = SimpleButton("_Unregister"),
+                            Child, delete_button = SimpleButton("_Delete files"),
+                        End,
                     End,
-                End,
-                Child, HGroup,
-                    Child, refresh_button = SimpleButton("_Refresh"),
-                    Child, assess_button = SimpleButton("_Assess compatibility"),
-                    Child, verify_button = SimpleButton("_Verify checksum"),
-                    Child, unregister_button = SimpleButton("_Unregister"),
-                    Child, delete_button = SimpleButton("_Delete files"),
+                    Child, VGroup,
+                        Child, ListviewObject,
+                            MUIA_Listview_List, discovered_list = ListObject,
+                                InputListFrame,
+                                MUIA_List_ConstructHook, MUIV_List_ConstructHook_String,
+                                MUIA_List_DestructHook, MUIV_List_DestructHook_String,
+                            End,
+                        End,
+                        Child, HGroup,
+                            Child, Label("Alias"),
+                            Child, alias_input = StringObject,
+                                StringFrame,
+                                MUIA_String_MaxLen, 129,
+                            End,
+                            Child, register_file_button = SimpleButton("Register file"),
+                        End,
+                        Child, HGroup,
+                            Child, discovery_button = SimpleButton("Refresh discovered files"),
+                            Child, delete_file_button = SimpleButton("Delete selected file"),
+                        End,
+                    End,
+                    Child, VGroup,
+                        Child, ListviewObject,
+                            MUIA_Listview_Input, FALSE,
+                            MUIA_Listview_List, statistics = FloattextObject,
+                                ReadListFrame,
+                                MUIA_Floattext_Text, (IPTR)"",
+                            End,
+                        End,
+                        Child, demo_button = SimpleButton("Toggle simulated example"),
+                    End,
                 End,
             End,
         End,
@@ -522,11 +752,36 @@ int main(void)
              MUIM_Application_ReturnID, ID_UNREGISTER);
     DoMethod(delete_button, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
              MUIM_Application_ReturnID, ID_DELETE);
+    DoMethod(placement_button, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
+             MUIM_Application_ReturnID, ID_PLACEMENT);
+    DoMethod(forget_button, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
+             MUIM_Application_ReturnID, ID_FORGET);
+    DoMethod(discovery_button, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
+             MUIM_Application_ReturnID, ID_DISCOVER);
+    DoMethod(register_file_button, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
+             MUIM_Application_ReturnID, ID_REGISTER_FILE);
+    DoMethod(delete_file_button, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
+             MUIM_Application_ReturnID, ID_DELETE_FILE);
+    DoMethod(demo_button, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
+             MUIM_Application_ReturnID, ID_DEMO);
     DoMethod(list, MUIM_Notify, MUIA_List_Active, MUIV_EveryTime, (IPTR)app, 2,
              MUIM_Application_ReturnID, ID_SELECT);
     set(assess_button, MUIA_Disabled, TRUE);
+    BOOL discover_supported = conventional && supports_conventional_admin();
+    set(discovery_button, MUIA_Disabled, !discover_supported);
+    set(register_file_button, MUIA_Disabled, !discover_supported || !selected_root);
+    set(delete_file_button, MUIA_Disabled, !discover_supported);
 
     set(window, MUIA_Window_Open, TRUE);
+    IPTR opened = FALSE;
+    GetAttr(MUIA_Window_Open, window, &opened);
+    if (!opened) {
+        PutStr((CONST_STRPTR)"Passarela: the window cannot be opened\n");
+        MUI_DisposeObject(app);
+        CloseLibrary(PassarelaBase);
+        FreeArgs(rd);
+        return RETURN_FAIL;
+    }
     refresh();
     show_selected();
     if (args[0]) {
@@ -537,6 +792,11 @@ int main(void)
         if (args[1])
             assess();
     }
+    if (args[4])
+        set(pages, MUIA_Group_ActivePage, 2);
+    if (statistics_demo)
+        PutStr((CONST_STRPTR)"E3 STATISTICS DEMONSTRATION\n");
+    Printf((CONST_STRPTR)"E3 CATALOG ROWS %ld\n", (LONG)row_count);
     PutStr((CONST_STRPTR)"E3 WINDOW OPEN\n");
     Flush(Output());
 
@@ -553,8 +813,18 @@ int main(void)
             assess();
         else if (id == ID_SELECT)
             show_selected();
-        else if (id == ID_VERIFY || id == ID_UNREGISTER || id == ID_DELETE)
+        else if (id == ID_PLACEMENT)
+            next_placement();
+        else if (id == ID_VERIFY || id == ID_UNREGISTER || id == ID_DELETE || id == ID_FORGET)
             administer(id);
+        else if (id == ID_DISCOVER)
+            discover_models();
+        else if (id == ID_REGISTER_FILE || id == ID_DELETE_FILE)
+            administer_discovered(id == ID_DELETE_FILE);
+        else if (id == ID_DEMO) {
+            statistics_demo = !statistics_demo;
+            show_statistics();
+        }
         if (signals) {
             signals = Wait(signals | SIGBREAKF_CTRL_C);
             if (signals & SIGBREAKF_CTRL_C)

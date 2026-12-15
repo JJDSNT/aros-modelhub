@@ -18,3 +18,24 @@ Record deferred findings with rationale, dependencies and links to relevant issu
 | Repeat the E2 sequence check without isolation once inference.library reuse across processes is fixed | aros-inference ISSUE-0029; E2 checks isolate per boot | ISSUE-0029 fix | ISSUE-0001 E2 |
 | Merge aros-inference `e2-model-query` (model query, ISSUE-0028) and refresh `ports/inference` from its `main` | The Passarela build pins the branch commit `ee80285` | Owner merge | ISSUE-0001 E2 |
 | Configuration tags of the model query (context length, session count) | Reserved; no consumer needs them in Express | Configurable contexts in Inference | ISSUE-0001 E2 |
+
+## Express II hosted qualification
+
+- E4 VFS, locking and storage checks passed 33/33 on qualified hosted AFS.
+- E5/E6 public conventional administration passed 29/29 on hosted AFS.
+  The checks cover persistence, federated resolution, quick status and
+  checksum, reconciliation, unregistration, confirmed physical deletion,
+  independent lease protection and preservation of shared files and other
+  placements. See [public catalog results](evidence/express-ii/e5-e6/public-catalog.txt).
+- Zune opened the conventional catalog and the labeled statistics preview
+  with Passarela alone. See the [catalog](evidence/express-ii/gui/catalog.png)
+  and [statistics preview](evidence/express-ii/gui/statistics-demo.png).
+- E7 recorded eight preliminary hosted checks using the read-only bind control
+  for the Inference library. These include direct GGUF with multiassign and
+  Passarela absent, equal direct and catalog tokens, equal Piper PCM, and an
+  ORT resource estimate. See [hosted integration output](evidence/express-ii/e7/hosted-integration.txt).
+- Final E7 qualification remains pending. The overlay stall blocks the usual
+  hosted guest deployment path. ISSUE-0029 leaves simultaneous or successive
+  independent consumers of the resident Inference library to be qualified.
+  The deferred engine-backed Zune compatibility exercise and native E7
+  qualification remain outstanding. See [the separate issue records](bugs.md).
