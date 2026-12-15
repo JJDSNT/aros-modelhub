@@ -51,3 +51,34 @@ The original checkout retains the local recovery stash `0e2dc65`. It
 contains an older E3 screenshot-runner change for modified, missing, empty
 and absent-assign views. Its engine-backed run is unqualified and remains
 a reference for later E3/E7 regression work.
+
+## E7 resume checkpoint
+
+- **BUG-0002, platform.** Linux overlayfs copy-up via `open(O_RDWR)`
+  stalled with the hosted 5 ms timer and `SA_RESTART` in a standalone
+  Linux reproducer. The native DOS probe reached the same syscall. The
+  candidate Unix emul-handler defers virtual IRQs during a non-truncating
+  writable host open and preserves the access mode and host error. It is
+  experimental. The first module build started from a newly configured
+  Codex base and reported missing generated `proto/kernel.h` and
+  `proto/hostlib.h`. Those headers now exist in its build. The next build
+  must confirm the module links. [Controls and source](evidence/express-ii/e7/bug-0002/results.txt)
+- **BUG-0002 acceptance.** Test the rebuilt handler as a single overlay
+  layer over the reference guest. Run DOS Open/Read, Version FILE,
+  LoadSeg and OpenLibrary on the unmodified lower-layer Inference binary
+  with neither diagnostic interception nor a library bind. Exercise
+  writes on existing files, protected input, and creation/truncation.
+  Then run the E7 corpus through the same normal overlay. Keep the
+  reference pair intact until any platform change is separately accepted.
+- **ISSUE-0029, Inference.** Legacy and owner-linked versions of the same
+  AI-free library reproduced and isolated the first consumer's umask.
+  The owner passed repeated opens, concurrent consumers of shared
+  allocated state, free, Expunge from another task and reopen. The
+  dialogue profile relinked incrementally. Qualification with actual
+  backend CRT calls, threads, callbacks, I/O and shared resources
+  remains open. [Inference checkpoint and integration plan](https://github.com/JJDSNT/aros-inference/blob/codex/passarela-express-ii/AI_context/current_state.md)
+- **E7.** Pending the normal overlay run, resident backend and catalog
+  regressions, engine-backed Zune compatibility, and final contract
+  and evidence synchronization. The test checkpoint adds resident
+  consumer scenarios for these runs. The local E3 screenshot stash
+  remains preserved for the Zune regression.

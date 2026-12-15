@@ -19,7 +19,7 @@ For each defect, record an identifier, status, reproduction, affected target, ev
 
 ## BUG-0002 — AROS hosted stalls while opening Inference through the overlay lower layer
 
-Investigation paused. On the x86_64 hosted reference bench, a native probe disabled
+Root cause reproduced on the WSL2 hosted bench. On the x86_64 hosted reference bench, a native probe disabled
 requesters and called DOS `Open()` on `SYS:Libs/inference.library`
 (23,157,416 bytes). The run stopped after printing “before Open” and exceeded
 the 10-second deadline. `Version FILE`, `LoadSeg` and `OpenLibrary` stalled
@@ -29,15 +29,6 @@ and returned zero. The AROS handler and overlay interaction remain unverified
 at source level. Native AROS behavior remains unqualified.
 [Lower-layer output](evidence/express-ii/e7/overlay-lower-read.txt) ·
 [Read-only bind control](evidence/express-ii/e7/readonly-bind-read.txt)
-
-## Inference ISSUE-0029 — resident library uses the first consumer’s CRT context
-
-Investigation paused in Inference. This failure requires a successful
-library open and a second independent consumer of the resident library.
-It concerns the lifetime and ownership of the first opener’s per-task
-`posixc` context. The recovered Inference branch contains the CRT-owner
-variant. Final independent-consumer qualification remains open.
-[Inference issue record](https://github.com/JJDSNT/aros-inference/blob/codex/passarela-express-ii/AI_context/current_state.md)
 
 The resumed investigation reproduced the failure at the host syscall boundary.
 The Unix emul-handler opens existing files with `O_RDWR`, triggering an
@@ -49,3 +40,12 @@ host open let the original `O_RDWR` complete. A 20 ms timer did not reproduce
 the stall. This establishes the conditions on the observed host. The candidate
 Unix emul-handler correction still requires a built-module overlay regression.
 [Experiments and reproducer](evidence/express-ii/e7/bug-0002/results.txt)
+
+## Inference ISSUE-0029 — resident library uses the first consumer’s CRT context
+
+The AI-free owner experiment has passed in Inference. This failure requires a successful
+library open and a second independent consumer of the resident library.
+It concerns the lifetime and ownership of the first opener’s per-task
+`posixc` context. The recovered Inference branch contains the CRT-owner
+variant. Final independent-consumer qualification remains open.
+[Inference issue record](https://github.com/JJDSNT/aros-inference/blob/codex/passarela-express-ii/AI_context/current_state.md)
