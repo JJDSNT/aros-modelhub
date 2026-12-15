@@ -59,10 +59,12 @@ a reference for later E3/E7 regression work.
   Linux reproducer. The native DOS probe reached the same syscall. The
   candidate Unix emul-handler defers virtual IRQs during a non-truncating
   writable host open and preserves the access mode and host error. It is
-  experimental. The first module build started from a newly configured
-  Codex base and reported missing generated `proto/kernel.h` and
-  `proto/hostlib.h`. Those headers now exist in its build. The next build
-  must confirm the module links. [Controls and source](evidence/express-ii/e7/bug-0002/results.txt)
+  experimental and published on the AROS fork at `509de0b`. The module
+  target linked successfully. Its first overlay smoke reached the emergency
+  Shell, where both `Execute` and `EndCLI` returned object not found. No
+  probe command ran. Build the unmodified handler with the same toolchain
+  and configuration to distinguish module compatibility from the patch.
+  [Controls and failed boot logs](evidence/express-ii/e7/bug-0002/results.txt)
 - **BUG-0002 acceptance.** Test the rebuilt handler as a single overlay
   layer over the reference guest. Run DOS Open/Read, Version FILE,
   LoadSeg and OpenLibrary on the unmodified lower-layer Inference binary

@@ -23,3 +23,14 @@ none: open succeeded after 0 ticks, read=64
 restart: timed out after "before Linux open(O_RDWR)"
 no-restart: open interrupted after 1 ticks (EINTR)
 Negative control with a 20 ms interval: SA_RESTART completed after two ticks.
+
+Built module checkpoint: JJDSNT/AROS codex/hosted-overlay-open at 509de0b.
+Module SHA-256: 9a94443bf63025743377a57fff73cfb03a04df5bee049a124542d51b0ad59891.
+The module target ultimately exited successfully after generated includes
+became available. Inserting the candidate module into the reference overlay
+reached the emergency shell, but Execute and EndCLI returned object not found.
+No guest command ran in any of the four attempts. The fast exit reported by
+the generic boot harness is a failed smoke for this purpose.
+The next control is an unmodified handler built from the same tree and
+configuration. Compare it against both the qualified reference handler and
+the candidate to separate build/ABI compatibility from the interrupt change.

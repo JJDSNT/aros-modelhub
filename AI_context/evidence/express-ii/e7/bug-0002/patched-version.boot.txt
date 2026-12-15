@@ -1,0 +1,7 @@
+[Bootstrap] RAM memory block allocated: 0x41e09000 - 0x51e09000 (268435456 bytes)
+[Bootstrap] Entering kernel at 0x51e09000...
+[KRN] Protecting host process stack (0x00007ffe3739f2f0 - 0x00007ffe373a92f0)
+Display driver(s) failed to initialize. Entering emergency shell.
+EndCLI will quit AROS.
+Execute: object not found
+EndCLI: object not found
