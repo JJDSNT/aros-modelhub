@@ -323,6 +323,9 @@ int main(int argc, char **argv)
     BOOL conventional = argc > 3 && !strcmp(argv[argc - 1], "CONVENTIONAL");
     if (conventional)
         --argc;
+    BOOL resident = argc > 3 && !strcmp(argv[argc - 1], "RESIDENT");
+    if (resident)
+        --argc;
     CHECK(PasOpenCatalog(conventional ? options : NULL, &catalog) == PAS_OK);
     int rc = 20;
     if (!strcmp(argv[1], "language") && argc == 4)
@@ -332,10 +335,18 @@ int main(int argc, char **argv)
     else if (!strcmp(argv[1], "refused") && argc == 3)
         rc = refused(catalog, argv[2]);
     CHECK(PasCloseCatalog(catalog) == PAS_OK);
-    RemLibrary(PassarelaBase);
+    if (!resident)
+        RemLibrary(PassarelaBase);
     CloseLibrary(PassarelaBase);
-    RemLibrary(InferenceBase);
+    if (!resident)
+        RemLibrary(InferenceBase);
     CloseLibrary(InferenceBase);
+    if (resident) {
+        CHECK(!expunged(PASSARELA_NAME) && !expunged("inference.library"));
+        if (!rc)
+            puts("E7 BOTH LIBRARIES RESIDENT");
+        return rc;
+    }
     /* Expunge succeeds only with no lease, catalog or model left. */
     CHECK(expunged(PASSARELA_NAME) && expunged("inference.library"));
     if (!rc)

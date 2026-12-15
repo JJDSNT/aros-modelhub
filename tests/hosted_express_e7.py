@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Conventional direct and catalog-resolved GGUF execution for Express II E7."""
 import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -33,8 +34,11 @@ def main():
     output = Path(tempfile.mkdtemp(prefix="express-e7-", dir=checks))
     client = output / "client"
     (client / "C").mkdir(parents=True)
-    (client / "Libs").mkdir()
-    (client / "Libs/inference.library").touch()
+    handler = os.environ.get("E7_HOSTED_HANDLER")
+    if handler:
+        target = client / "boot/linux/L/emul-handler"
+        target.parent.mkdir(parents=True)
+        shutil.copy2(Path(handler).resolve(strict=True), target)
     subprocess.run([
         sdk / "bin/x86_64-aros-gcc", "-I", inference_stage / "Developer/include",
         inference / "tests/e4/conventional-path.c", "-o", client / "C/e7-direct",
@@ -53,9 +57,12 @@ def main():
         }
         for path in piper_models.values():
             require(path)
-    # emul-handler times out opening this large shared library via the
-    # overlay lower layer. A read-only bind exposes the same build artifact.
-    library = {"Libs/inference.library": inference_stage / "Libs/inference.library"}
+    # Optional negative control against the reference handler's BUG-0002.
+    library = None
+    if os.environ.get("E7_BIND_LIBRARY") == "1":
+        (client / "Libs").mkdir()
+        (client / "Libs/inference.library").touch()
+        library = {"Libs/inference.library": inference_stage / "Libs/inference.library"}
     direct = "e7-direct SYS:Models/smollm.gguf MODELS:smollm.gguf"
     hosted.OUT = output / "direct"
     hosted.OUT.mkdir()
@@ -64,10 +71,15 @@ def main():
     direct_result = hosted.sections(hosted.boot(guest, "direct", [
         "MakeDir SYS:EmptyModels", "Assign MODELS: SYS:EmptyModels",
         "Assign MODELS: SYS:Models ADD", direct,
+        direct,
     ], 90))
-    report, rc = hosted.step(direct_result, direct)[0]
+    reports = hosted.step(direct_result, direct)
+    report, rc = reports[0]
     hosted.record("Inference native multiassign works with Passarela absent",
                   rc == "0" and "E7 DIRECT PASS" in report, report.strip())
+    hosted.record("independent direct consumers reuse resident Inference in the same Shell",
+                  len(reports) == 2 and all(code == "0" and "E7 DIRECT PASS" in log
+                                            for log, code in reports))
 
     hosted.OUT = output / "resolved"
     hosted.OUT.mkdir()
@@ -77,15 +89,23 @@ def main():
     mount, format_volume = prepare_afs(guest, hosted.OUT)
     register = "Passarela REGISTER smollm SYS:Models/smollm.gguf ROLES=weights ROOT=E4: CONVENTIONAL"
     resolved = "pasinfer language smollm MODELS:smollm.gguf CONVENTIONAL"
+    resident = "pasinfer language smollm MODELS:smollm.gguf RESIDENT CONVENTIONAL"
+    assess_gguf = "Passarela ASSESS smollm CONVENTIONAL"
     result = hosted.sections(hosted.boot(guest, "resolved", [
         mount, format_volume, "Assign MODELS: E4:", "Assign MODELS: SYS:Models ADD", register,
-        "Passarela ASSESS smollm CONVENTIONAL", resolved,
-    ], 120))
+        assess_gguf, resident, assess_gguf, resolved,
+    ], 180))
     report, rc = hosted.step(result, register)[0]
     hosted.record("actual GGUF registered in place", rc == "0" and "registered" in report, report.strip())
     report, rc = hosted.step(result, resolved)[0]
     hosted.record("catalog and native paths produce the same golden tokens",
                   rc == "0" and "E2 LANGUAGE PASS" in report and "E2 EXPUNGED PASS" in report, report.strip())
+    report, rc = hosted.step(result, resident)[0]
+    assessments = hosted.step(result, assess_gguf)
+    hosted.record("catalog consumer and assessments reuse both libraries before expunge",
+                  rc == "0" and "E7 BOTH LIBRARIES RESIDENT" in report and
+                  len(assessments) == 2 and all(code == "0" and "result=supported" in log
+                                                for log, code in assessments), report.strip())
     if piper_models:
         register_piper = ("Passarela REGISTER piper SYS:Models/faber.ort SYS:Models/faber.json"
                           " ROLES=weights,config FORMATS=ort,unknown ROOT=E4: CONVENTIONAL")
