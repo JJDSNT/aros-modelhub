@@ -1,0 +1,20 @@
+> Mount E4: FROM SYS:E4Mount
+rc=0
+> Passarela REFRESH gui ROOT=E4:Models CONVENTIONAL
+package e27cacd603d8b38d70e0f88a29c711d049884f7694ac4b6c9290edf289da9681
+alias gui
+root E4Scratch:Models
+placement 230eb98f81f11b223db33e54ce96822438b8885e9578e70834e54ebf374ca44e
+modality unknown (unknown)
+license unknown (unknown)
+provenance -
+source local-reference registered 26-Dec-15 14:53:06
+files 1 bytes 51
+file 0 fixture.onnx role=weights format=onnx(declared) bytes=51 sha256=b59faed99350351c568066d70696a2d0c65f9c2391221558da7c005744c14fc5
+  path E4Scratch:Models/fixture.onnx
+  availability=unchanged integrity=unverified last=verified verified-at=78-Jan-01 00:00:01
+status ok
+rc=0
+> List E4:Models/new.onnx
+List: object not found
+rc=20

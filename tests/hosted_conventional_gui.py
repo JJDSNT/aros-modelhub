@@ -25,6 +25,7 @@ def main():
     guest = hosted.mount_guest(hosted.OUT, [stage, sdk / "guest"], {})
     mount, format_disk = prepare_afs(guest, hosted.OUT)
     (guest / "fixture").write_bytes(b"catalog fixture for independent Zune qualification\n")
+    (guest / "discovery-fixture").write_bytes(b"unregistered discovery fixture\n")
     register = "Passarela REGISTER gui E4:Models/fixture.onnx ROLES=weights FORMATS=onnx ROOT=E4:Models CONVENTIONAL"
     # Format takes confirmation from stdin in the headless bootstrap. Under
     # X11 it opens a console window and waits for an interactive keystroke.
@@ -32,6 +33,7 @@ def main():
     try:
         setup = hosted.sections(hosted.boot(guest, "setup", [
             mount, format_disk, "MakeDir E4:Models", "Copy SYS:fixture E4:Models/fixture.onnx", register,
+            "Copy SYS:discovery-fixture E4:Models/new.onnx",
         ], 20))
     finally:
         os.environ["DISPLAY"] = display
@@ -41,6 +43,23 @@ def main():
     for name, options in snapshots:
         if not snapshot(guest, mount, name, options):
             return 1
+    display = os.environ.pop("DISPLAY")
+    try:
+        inspect = "Passarela REFRESH gui ROOT=E4:Models CONVENTIONAL"
+        deleted = "List E4:Models/new.onnx"
+        verification = hosted.sections(hosted.boot(guest, "inspect", [mount, inspect, deleted], 20))
+    finally:
+        os.environ["DISPLAY"] = display
+    output, rc = hosted.step(verification, inspect)[0]
+    if rc != "0" or "last=verified" not in output:
+        print(f"FAIL Zune checksum verification did not persist: {output}")
+        return 1
+    output, rc = hosted.step(verification, deleted)[0]
+    if rc == "0" or "object not found" not in output.lower():
+        print(f"FAIL confirmed deletion of discovered file: {output}")
+        return 1
+    print("PASS Zune discovery and confirmed physical deletion of an unregistered file")
+    print("PASS checksum button persisted verification through a guest restart")
     print(f"PASS conventional Zune catalog and labeled statistics preview without Inference. Evidence: {hosted.OUT}")
     return 0
 
@@ -50,6 +69,7 @@ def snapshot(guest, mount, name, options):
     view.write_text("")
     (guest / "S/Startup-Sequence").write_text("\n".join([
         "FailAt 21", "Stack 262144", "Assign ENV: RAM:", "Assign T: RAM:", mount,
+        "Assign MODELS: E4:Models",
         f"SYS:Tools/Passarela CONVENTIONAL ROOT=E4:Models SELECT=gui {options} >>SYS:viewer.log",
         "C:Shutdown",
     ]) + "\n")
@@ -75,11 +95,35 @@ def snapshot(guest, mount, name, options):
                 return False
             time.sleep(0.5)
             subprocess.run(["import", "-window", "root", hosted.OUT / f"{name}.png"], check=True)
+            if name == "catalog":
+                click(479, 508)  # Verify checksum
+                subprocess.run(["import", "-window", "root", hosted.OUT / "verified.png"], check=True)
+                click(390, 271)  # Discovered files tab
+                click(226, 525)  # Refresh discovered files
+                subprocess.run(["import", "-window", "root", hosted.OUT / "discovery.png"], check=True)
+                click(175, 299)  # Unregistered discovery
+                click(560, 525)  # Request physical deletion
+                subprocess.run(["import", "-window", "root", hosted.OUT / "delete-request.png"], check=True)
+                click(528, 318)  # Cancel the first confirmation
+                click(560, 525)  # Request deletion again
+                click(262, 318)  # Approve the second confirmation
+                subprocess.run(["import", "-window", "root", hosted.OUT / "after-delete.png"], check=True)
+                click(88, 52)  # Window close gadget
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    print("FAIL Zune did not close after the window gadget was clicked")
+                    return False
             return True
         finally:
             if process.poll() is None:
                 os.killpg(process.pid, signal.SIGKILL)
             process.wait()
+
+
+def click(x, y):
+    subprocess.run(["xdotool", "mousemove", str(x), str(y), "click", "1"], check=True)
+    time.sleep(0.4)
 
 
 if __name__ == "__main__":

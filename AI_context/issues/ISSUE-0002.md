@@ -1,6 +1,6 @@
 # ISSUE-0002 — Passarela Express II
 
-Status: owner-approved roadmap, implementation and qualification pending.
+Status: E4 and E5 accepted within hosted scope. E6 public administration accepted on hosted AFS, with graphical qualification in progress. E7 open.
 Created: 2026-12-14
 
 ## Objective
@@ -128,3 +128,11 @@ The AFS/hostdisk library qualification exercises two catalog databases, two comp
 The conventional hosted profile links SQLite and the qualified native VFS into the regular Passarela library vectors, without the qualification-only probe vector. The CLI exercises registration to an explicit physical root, federated reads, ambiguity handling, catalog directory ownership, confirmed physical deletion, metadata-only unregister, fast refresh, checksum verification, and correction of individually selected missing placements. The Zune viewer builds in conventional mode with refresh, checksum verification and administration of a selected root. Its interactive administration remains to be qualified. CLI discovery and deletion of an unregistered candidate were exercised on the scratch image.
 
 The interrupted checkout was replayed against `7103365` in a persistent registered tree. A separate replay matched the recovered source edits, with two Makefile dependency corrections in the same file for absolute checkout paths and clean serial builds. The [public test results](../evidence/express-ii/e5-e6/public-catalog.txt) are from the AFS scratch-image bench on SDK `2026-12-12-37ec9a91d0-image`. Reproduce with `make hosted-x86_64-conventional` and `python3 tests/hosted_conventional.py`.
+
+## E4–E6 hosted acceptance checkpoint
+
+| Delivery | Disposition | Evidence and scope |
+|---|---|---|
+| E4 | Accepted on hosted x86_64 with AFS on hostdisk.device | 33/33 storage and library checks, including independent locking, rollback and failure propagation. The emul handler rejects the directory barrier. Native physical storage and other handlers remain unqualified. [Results](../evidence/express-ii/e5-e6/sqlite-library.txt) |
+| E5 | Accepted for conventional hosted catalogs | Per-root SQLite, restart, explicit roots and federated multiassign resolution. Physical paths remain independent of model identity. [Public results](../evidence/express-ii/e5-e6/public-catalog.txt) |
+| E6 | Public administration accepted on hosted AFS. Graphical acceptance in progress | CLI 29/29. Zune exercised discovery, confirmed deletion of an unregistered file and checksum verification, with persistent results checked after guest restart. Remaining Zune coverage includes registration, placement selection, quick refresh and reconciliation, descadastro and registered-file deletion. [GUI confirmation](../evidence/express-ii/gui/delete-request.png) · [Reboot checks](../evidence/express-ii/gui/admin-reboot.txt) |
