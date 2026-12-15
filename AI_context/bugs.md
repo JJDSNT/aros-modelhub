@@ -38,3 +38,14 @@ It concerns the lifetime and ownership of the first opener’s per-task
 `posixc` context. The recovered Inference branch contains the CRT-owner
 variant. Final independent-consumer qualification remains open.
 [Inference issue record](https://github.com/JJDSNT/aros-inference/blob/codex/passarela-express-ii/AI_context/current_state.md)
+
+The resumed investigation reproduced the failure at the host syscall boundary.
+The Unix emul-handler opens existing files with `O_RDWR`, triggering an
+overlay copy-up even for a DOS read. The combination of the 5 ms hosted
+`SIGALRM` interval and `SA_RESTART` stalled the opening on the observed WSL2
+host. A standalone Linux reproducer also stalled at the same interval.
+Disabling restart exposed `EINTR`; masking only `SIGALRM` around the guest
+host open let the original `O_RDWR` complete. A 20 ms timer did not reproduce
+the stall. This establishes the conditions on the observed host. The candidate
+Unix emul-handler correction still requires a built-module overlay regression.
+[Experiments and reproducer](evidence/express-ii/e7/bug-0002/results.txt)

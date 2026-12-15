@@ -1,0 +1,25 @@
+Host: Linux 6.18.58.1-microsoft-standard-WSL2, overlayfs, root-mapped private mount namespace.
+Guest: hosted x86_64 SDK 2026-12-12-37ec9a91d0-image.
+Artifact: 23157416 bytes, sha256 84d874a6522b83c078a9baaa1ecfd4271da7a6fc136a3a6c8a4197a340e1d814.
+
+Guest native DOS MODE_OLDFILE (fresh private overlay each time):
+- Lower alone: stopped before DOS Open returned, 12 s timeout.
+- Read-only bind: Open and 64-byte read returned in 0.2 s.
+- Private upper copy of the same binary: Open and 64-byte read returned in 0.3 s.
+- Linux outside guest with no timer: O_RDONLY did not copy up, completed in <1 ms.
+  O_RDWR copied up and completed in 0.191 s.
+
+GNU audit intercept of the dlsym-resolved host open, restricted to inference.library:
+- Lower alone: entered host O_RDWR. No return after 12 s.
+- Replacing O_RDWR by O_RDONLY at that call: Open and 64-byte read passed.
+- Unchanged O_RDWR, masking only SIGALRM during the call: passed in 0.4 s.
+- Unchanged O_RDWR, masking only SIGVTALRM or only SIGIO: timed out.
+- Unchanged O_RDWR, masking all three: passed in 0.5 s.
+
+Independent Linux reproducer: cc -O2 -Wall -Wextra -Werror -o host-copy-up host-copy-up.c
+Run each mode on the same file exposed through a fresh writable overlay lower,
+with a five-second timeout. The host timer is 5 ms (50 Hz VBlank x 4).
+none: open succeeded after 0 ticks, read=64
+restart: timed out after "before Linux open(O_RDWR)"
+no-restart: open interrupted after 1 ticks (EINTR)
+Negative control with a 20 ms interval: SA_RESTART completed after two ticks.
