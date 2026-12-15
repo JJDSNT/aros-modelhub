@@ -102,13 +102,15 @@ def boot(guest, name, commands, timeout):
                 crashed = True
                 break
             time.sleep(0.1)
+        timed_out = p.poll() is None and not crashed
         if p.poll() is None:
             os.killpg(p.pid, 9)
             p.wait()
     shutil.copy2(log, OUT / f"{name}.log")
     text = log.read_text(errors="replace")
     elapsed = time.monotonic() - started
-    record(f"{name}: guest ran without crash", not crashed, f"({elapsed:.1f} s)")
+    detail = f"({elapsed:.1f} s, timed out)" if timed_out else f"({elapsed:.1f} s)"
+    record(f"{name}: guest completed without crash", not crashed and not timed_out, detail)
     return text
 
 
