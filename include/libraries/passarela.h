@@ -30,6 +30,7 @@
 #define PAS_BUSY 13
 #define PAS_LARGE_FILE 14   /* the file system does not report this file's 64-bit size */
 #define PAS_ENGINE 15       /* the execution engine refused the model (pas_inf_load) */
+#define PAS_AMBIGUOUS 16    /* more than one catalog matches the reference */
 
 /* Evidence level of a metadata value. */
 #define PAS_EVIDENCE_UNKNOWN 0
@@ -70,7 +71,8 @@ struct PasModelRoots {
 };
 
 /* PasOpenCatalog tags. */
-#define PASA_Root (TAG_USER + 0x50530001) /* CONST_STRPTR, default "PASSARELA:" */
+#define PASA_Root (TAG_USER + 0x50530001) /* CONST_STRPTR, legacy default "PASSARELA:" */
+#define PASA_Conventional (TAG_USER + 0x50530002) /* BOOL, SQLite over MODELS: unless a root is supplied */
 
 /* PasResolve flags. */
 #define PAS_RESOLVE_VERIFY 1    /* rehash every file; require verified content */
@@ -80,9 +82,37 @@ struct PasModelRoots {
 /* PasSetAlias flags. */
 #define PAS_ALIAS_REPLACE 1
 
+/* Discovery emits candidate paths, not compatibility or integrity evidence.
+ * The hook borrows fields for the duration of its call. Returning nonzero
+ * stops discovery. */
+struct PasDiscoveredFile {
+    ULONG size;
+    CONST_STRPTR path;
+    CONST_STRPTR format;
+};
+
 struct PasCatalog;
 struct PasLease;
 struct PasEnumeration;
+
+#define PAS_PLACEMENTS_MAX 32
+
+struct PasPlacementId {
+    UBYTE digest[32];
+};
+
+/* Snapshot origin. The physical root pointer is borrowed from the lease. */
+struct PasLeaseOrigin {
+    ULONG size;
+    CONST_STRPTR root;
+    struct PasPlacementId placement;
+};
+
+struct PasPlacements {
+    ULONG size;
+    ULONG count;
+    struct PasPlacementId ids[PAS_PLACEMENTS_MAX];
+};
 
 struct PasPackageId {
     UBYTE digest[32]; /* SHA-256 of the canonical package manifest */

@@ -1,0 +1,33 @@
+PASS locking: guest completed without crash
+PASS interrupt: guest completed without crash
+PASS reboot: guest completed without crash
+PASS hosted volume rejected without a barrier
+PASS barrier error reaches SQLite
+PASS rejected volume unchanged
+PASS native AFS handler formatted scratch image
+PASS file database committed
+PASS failed journal sync rejects the transaction
+PASS journal sync error reaches SQLite
+PASS separate writer held transaction
+PASS reader blocked by writer, then sees rolled-back value
+PASS interrupted writer reached transaction
+PASS only committed value survives guest restart
+PASS SQLite replayed journal pages
+PASS journal present after shutdown and removed after recovery
+PASS recovered journal path is absent
+PASS catalog-write: guest completed without crash
+PASS catalog-reboot: guest completed without crash
+PASS first external placement registered
+PASS second external placement registered
+PASS manifest identity independent of path
+PASS conflicting alias rejected
+PASS unrelated database refused
+PASS catalog persisted, then alias was removed
+PASS two complete placements survived reboot
+PASS second alias retained revision until removed
+PASS different root kept its independent metadata
+PASS federation returned both catalogs and the offline root
+PASS source unchanged: E4:set-a/voice.onnx
+PASS source unchanged: E4:set-a/voice.json
+PASS source unchanged: E4:set-b/voice.onnx
+PASS source unchanged: E4:set-b/voice.json

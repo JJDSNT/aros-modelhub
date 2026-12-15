@@ -14,15 +14,15 @@ CLIENT_FLAGS := --sysroot=$(DEV) $(AROS_FLAGS) -Wno-missing-field-initializers $
 LIB_OBJECTS := $(addprefix $(OBJ)/,core/text.o core/manifest.o core/index.o aros/sha256_mbedtls.o aros/library.o aros/engine.o)
 PASSARELA_CONF ?= src/passarela.conf
 PASSARELA_EXTRA_OBJECTS ?=
+PASSARELA_EXTRA_CPPFLAGS ?=
 PASSARELA_EXTRA_LIBS ?=
 LIB := $(STAGE)/Libs/passarela.library
 HELPER := $(STAGE)/Developer/lib/libpasinference.a
 GENMODULE := $(OUT)/genmodule-path
 PAIR_STAMP := $(OUT)/pair
-PASS_HEADERS := $(foreach kind,proto clib defines inline,$(INC)/$(kind)/passarela.h) $(INC)/defines/passarela_LVO.h
-# clib headers use the AROS _protos suffix.
-PASS_HEADERS := $(subst /clib/passarela.h,/clib/passarela_protos.h,$(PASS_HEADERS))
-ENGINE_HEADERS := $(subst $(INC)/,$(ENGINE)/,$(subst /passarela,/inference,$(PASS_HEADERS)))
+interface_headers = $(addprefix $(1)/,proto/$(2).h clib/$(2)_protos.h defines/$(2).h inline/$(2).h defines/$(2)_LVO.h)
+PASS_HEADERS := $(call interface_headers,$(INC),passarela)
+ENGINE_HEADERS := $(call interface_headers,$(ENGINE),inference)
 GEN_SOURCES := $(addprefix $(GEN)/,passarela_start.c passarela_end.c passarela_libdefs.h)
 ARTIFACTS := $(LIB) $(HELPER) $(STAGE)/C/Passarela $(STAGE)/Tools/Passarela $(STAGE)/C/pascheck $(STAGE)/C/pasinfer
 
@@ -76,11 +76,11 @@ $(INC)/passarela/inference.h: include/passarela/inference.h
 
 $(OBJ)/%.o: src/%.c $(GEN)/passarela_libdefs.h $(PASS_HEADERS) $(INC)/libraries/passarela.h $(PAIR_STAMP) build_support/hosted.mk
 	@mkdir -p $(@D)
-	$(AROS_CC) $(AROS_FLAGS) $(AROS_CPP) -I$(ENGINE) -I$(GEN) -include passarela_libdefs.h -MMD -MP -c $< -o $@
+	$(AROS_CC) $(AROS_FLAGS) $(AROS_CPP) $(PASSARELA_EXTRA_CPPFLAGS) -I$(ENGINE) -I$(GEN) -include passarela_libdefs.h -MMD -MP -c $< -o $@
 
 $(OBJ)/aros/engine.o: $(ENGINE_HEADERS) $(ENGINE)/libraries/inference.h
 
-$(OBJ)/%.o: $(GEN)/passarela_%.c $(GEN)/passarela_libdefs.h $(PAIR_STAMP) build_support/hosted.mk
+$(OBJ)/%.o: $(GEN)/passarela_%.c $(GEN)/passarela_libdefs.h $(INC)/libraries/passarela.h $(PAIR_STAMP) build_support/hosted.mk
 	@mkdir -p $(@D)
 	$(AROS_CC) $(filter-out -Wall -Wextra -Werror -Wno-pointer-sign,$(AROS_FLAGS)) $(AROS_CPP) -I$(GEN) -include passarela_libdefs.h -MMD -MP -c $< -o $@
 

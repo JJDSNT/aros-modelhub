@@ -37,9 +37,9 @@
 struct Library *PassarelaBase;
 
 static const char template[] =
-    "ACTION/A,NAME,FILES/M,ROOT/K,ROLES/K,FORMATS/K,MODALITY/K,LICENSE/K,PROVENANCE/K,TO/K,HASH/S,REPLACE/S";
+    "ACTION/A,NAME,FILES/M,ROOT/K,ROLES/K,FORMATS/K,MODALITY/K,LICENSE/K,PROVENANCE/K,TO/K,HASH/S,REPLACE/S,CONVENTIONAL/S,PLACEMENT/K";
 enum { A_ACTION, A_NAME, A_FILES, A_ROOT, A_ROLES, A_FORMATS, A_MODALITY, A_LICENSE, A_PROVENANCE, A_TO, A_HASH,
-       A_REPLACE, A_COUNT };
+       A_REPLACE, A_CONVENTIONAL, A_PLACEMENT, A_COUNT };
 
 static const char *const availability_names[] = {"unchecked", "unchanged", "modified", "missing",
                                                  "offline"};
@@ -61,6 +61,26 @@ static void hex(const UBYTE *digest, char *text)
         text[2 * i + 1] = digits[digest[i] & 15];
     }
     text[64] = 0;
+}
+
+static int decode_placement(const char *text, struct PasPlacementId *id)
+{
+    if (!text || strlen(text) != 64)
+        return FALSE;
+    static const char digits[] = "0123456789abcdef";
+    for (unsigned i = 0; i < sizeof(id->digest); ++i) {
+        const char *high = strchr(digits, text[2 * i]);
+        const char *low = strchr(digits, text[2 * i + 1]);
+        if (!high || !low)
+            return FALSE;
+        id->digest[i] = (UBYTE)(((high - digits) << 4) | (low - digits));
+    }
+    return TRUE;
+}
+
+static int supports_placements(void)
+{
+    return PassarelaBase->lib_Version > 0 || PassarelaBase->lib_Revision >= 5;
 }
 
 static void date_text(const struct DateStamp *stamp, char *text, size_t size)
@@ -214,6 +234,13 @@ static void print_lease(struct PasLease *lease)
     date_text(&info.registered, when, sizeof(when));
     printf("package %s\n", text);
     printf("alias %s\n", info.alias ? (const char *)info.alias : "-");
+    if (PassarelaBase->lib_Version > 0 || PassarelaBase->lib_Revision >= 8) {
+        struct PasLeaseOrigin origin = {.size = sizeof(origin)};
+        if (PasGetLeaseOrigin(lease, &origin) == PAS_OK) {
+            hex(origin.placement.digest, text);
+            printf("root %s\nplacement %s\n", origin.root, text);
+        }
+    }
     printf("modality %s (%s)\n", (const char *)info.modality,
            name_of(evidence_names, 3, info.modality_evidence));
     printf("license %s (%s)\n", (const char *)info.license,
@@ -249,8 +276,19 @@ static int do_resolve(struct PasCatalog *catalog, IPTR *args, ULONG flags, int r
         return RETURN_FAIL;
     }
     struct PasLease *lease;
-    LONG status = PasResolve(catalog, (CONST_STRPTR)args[A_NAME], flags | PAS_RESOLVE_ANY_STATE,
+    LONG status;
+    if (args[A_PLACEMENT]) {
+        struct PasPlacementId placement;
+        if (!supports_placements())
+            return fail(PAS_UNSUPPORTED);
+        if (!decode_placement((const char *)args[A_PLACEMENT], &placement))
+            return fail(PAS_INVALID);
+        status = PasResolveAt(catalog, (CONST_STRPTR)args[A_NAME], &placement,
+                              flags | PAS_RESOLVE_ANY_STATE, &progress_hook, &lease);
+    } else {
+        status = PasResolve(catalog, (CONST_STRPTR)args[A_NAME], flags | PAS_RESOLVE_ANY_STATE,
                             &progress_hook, &lease);
+    }
     if (status != PAS_OK)
         return fail(status);
     print_lease(lease);
@@ -351,6 +389,103 @@ static int list_model_roots(void)
     return status == PAS_OK ? RETURN_OK : fail(status);
 }
 
+static int list_placements(struct PasCatalog *catalog, CONST_STRPTR name)
+{
+    if (!supports_placements())
+        return fail(PAS_UNSUPPORTED);
+    struct PasPlacements placements = {.size = sizeof(placements)};
+    LONG status = PasGetPlacements(catalog, name, &placements);
+    if (status != PAS_OK)
+        return fail(status);
+    for (ULONG i = 0; i < placements.count; ++i) {
+        char digest[65];
+        hex(placements.ids[i].digest, digest);
+        printf("placement %s\n", digest);
+    }
+    return RETURN_OK;
+}
+
+static int forget_missing(struct PasCatalog *catalog, IPTR *args)
+{
+    struct PasPlacementId placement;
+    if (!supports_placements())
+        return fail(PAS_UNSUPPORTED);
+    if (!decode_placement((const char *)args[A_PLACEMENT], &placement))
+        return fail(PAS_INVALID);
+    LONG status = PasForgetMissingPlacement(catalog, (CONST_STRPTR)args[A_NAME], &placement);
+    return status == PAS_OK ? RETURN_OK : fail(status);
+}
+
+static IPTR print_discovered(struct Hook *hook, APTR object, APTR message)
+{
+    (void)hook;
+    (void)object;
+    const struct PasDiscoveredFile *candidate = message;
+    printf("%s format=%s\n", candidate->path, candidate->format);
+    return (SetSignal(0, 0) & SIGBREAKF_CTRL_C) != 0;
+}
+
+static int discover(struct PasCatalog *catalog)
+{
+    if (PassarelaBase->lib_Version == 0 && PassarelaBase->lib_Revision < 6)
+        return fail(PAS_UNSUPPORTED);
+    struct Hook visitor = {.h_Entry = (HOOKFUNC)print_discovered};
+    LONG status = PasDiscoverConventional(catalog, &visitor);
+    return status == PAS_OK ? RETURN_OK : fail(status);
+}
+
+static BOOL confirm_delete(void)
+{
+    char answer[32];
+    printf("Type DELETE to permanently remove the listed files. Shared files are preserved.\n");
+    fflush(stdout);
+    if (!fgets(answer, sizeof(answer), stdin))
+        return FALSE;
+    return !strcmp(answer, "DELETE\n") || !strcmp(answer, "DELETE\r\n");
+}
+
+static int delete_conventional(struct PasCatalog *catalog, IPTR *args, BOOL discovered)
+{
+    if (PassarelaBase->lib_Version == 0 && PassarelaBase->lib_Revision < 7)
+        return fail(PAS_UNSUPPORTED);
+    if (!args[A_NAME])
+        return fail(PAS_INVALID);
+    if (discovered) {
+        BPTR lock = Lock((CONST_STRPTR)args[A_NAME], SHARED_LOCK);
+        UBYTE physical[PAS_MODEL_ROOT_PATH_BYTES];
+        BOOL named = lock && NameFromLock(lock, physical, sizeof(physical));
+        if (lock)
+            UnLock(lock);
+        if (!named)
+            return fail(PAS_UNAVAILABLE);
+        printf("Discovered file: %s\n", physical);
+        if (!confirm_delete())
+            return fail(PAS_CANCELED);
+        LONG status = PasDeleteDiscovered(catalog, physical);
+        return status == PAS_OK ? RETURN_OK : fail(status);
+    }
+
+    struct PasPlacementId placement;
+    if (!decode_placement((const char *)args[A_PLACEMENT], &placement))
+        return fail(PAS_INVALID);
+    struct PasLease *lease;
+    LONG status = PasResolveAt(catalog, (CONST_STRPTR)args[A_NAME], &placement,
+                               PAS_RESOLVE_ANY_STATE, NULL, &lease);
+    if (status != PAS_OK)
+        return fail(status);
+    struct PasPackageInfo info = {sizeof(info)};
+    status = PasGetPackageInfo(lease, &info);
+    if (status == PAS_OK)
+        print_lease(lease);
+    PasReleaseLease(lease);
+    if (status != PAS_OK)
+        return fail(status);
+    if (!confirm_delete())
+        return fail(PAS_CANCELED);
+    status = PasDeletePlacement(catalog, &info.id, &placement);
+    return status == PAS_OK ? RETURN_OK : fail(status);
+}
+
 int main(void)
 {
     IPTR args[A_COUNT] = {0};
@@ -373,9 +508,13 @@ int main(void)
         FreeArgs(rd);
         return rc;
     }
-    struct TagItem tags[] = {{PASA_Root, args[A_ROOT]}, {TAG_DONE, 0}};
+    struct TagItem tags[] = {
+        {args[A_ROOT] ? PASA_Root : TAG_IGNORE, args[A_ROOT]},
+        {PASA_Conventional, args[A_CONVENTIONAL] != 0},
+        {TAG_DONE, 0}
+    };
     struct PasCatalog *catalog;
-    LONG status = PasOpenCatalog(args[A_ROOT] ? tags : NULL, &catalog);
+    LONG status = PasOpenCatalog(tags, &catalog);
     if (status != PAS_OK) {
         rc = fail(status);
     } else {
@@ -383,6 +522,25 @@ int main(void)
             rc = do_register(catalog, args);
         else if (!strcasecmp(action, "ALIAS"))
             rc = do_alias(catalog, args);
+        else if (!strcasecmp(action, "UNREGISTER")) {
+            if (PassarelaBase->lib_Version == 0 && PassarelaBase->lib_Revision < 4)
+                rc = fail(PAS_UNSUPPORTED);
+            else {
+                LONG removed = PasUnregister(catalog, (CONST_STRPTR)args[A_NAME]);
+                rc = removed == PAS_OK ? RETURN_OK : fail(removed);
+            }
+        } else if (!strcasecmp(action, "DISCOVER"))
+            rc = discover(catalog);
+        else if (!strcasecmp(action, "PLACEMENTS"))
+            rc = list_placements(catalog, (CONST_STRPTR)args[A_NAME]);
+        else if (!strcasecmp(action, "DELETE"))
+            rc = delete_conventional(catalog, args, FALSE);
+        else if (!strcasecmp(action, "DELETEFILE"))
+            rc = delete_conventional(catalog, args, TRUE);
+        else if (!strcasecmp(action, "FORGETMISSING"))
+            rc = forget_missing(catalog, args);
+        else if (!strcasecmp(action, "REFRESH"))
+            rc = do_resolve(catalog, args, 0, 1);
         else if (!strcasecmp(action, "LIST"))
             rc = do_list(catalog);
         else if (!strcasecmp(action, "INFO"))

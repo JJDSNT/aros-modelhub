@@ -14,8 +14,10 @@ long pas_sync_parent_volume(const char *path)
     parent[length] = 0;
 
     BPTR lock = Lock(parent, SHARED_LOCK);
-    if (!lock)
-        return IoErr();
+    if (!lock) {
+        LONG error = IoErr();
+        return error ? error : ERROR_UNKNOWN;
+    }
 
     struct FileLock *native = BADDR(lock);
     SIPTR result = DoPkt(native->fl_Task, ACTION_FLUSH, 0, 0, 0, 0, 0);

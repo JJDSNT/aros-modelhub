@@ -4,9 +4,9 @@
  * format, modality, size, status), shows the details of the selected one
  * (files, roles, digests, license, provenance, quick-check states) and,
  * on demand, the engine's assessment (PasAssess: compatibility and
- * resource estimate, when inference.library is present). It reads only:
- * every lease is released as soon as its data is copied, so nothing is held
- * between actions or on quit.
+ * resource estimate, when inference.library is present). Conventional mode
+ * also offers verification and explicit administration of a selected root.
+ * No lease is held between actions or on quit.
  *
  * Usage: Passarela [SELECT=<alias|id>] [ASSESS]
  *   SELECT  selects that package after the first refresh
@@ -34,6 +34,9 @@ static const char version[] __attribute__((used)) = "$VER: Passarela 0.3 (13.12.
 #define ID_REFRESH 1
 #define ID_ASSESS 2
 #define ID_SELECT 3
+#define ID_VERIFY 4
+#define ID_UNREGISTER 5
+#define ID_DELETE 6
 
 struct Row {
     char name[72];
@@ -49,6 +52,19 @@ static struct Row *rows;
 static ULONG row_count;
 
 static Object *app, *window, *list, *details, *message, *refresh_button, *assess_button;
+static Object *verify_button, *unregister_button, *delete_button;
+static CONST_STRPTR selected_root;
+static BOOL conventional;
+
+static LONG open_catalog(struct PasCatalog **catalog)
+{
+    struct TagItem tags[] = {
+        {selected_root ? PASA_Root : TAG_IGNORE, (IPTR)selected_root},
+        {PASA_Conventional, conventional},
+        {TAG_DONE, 0}
+    };
+    return PasOpenCatalog(tags, catalog);
+}
 
 /* ---- text helpers ---- */
 
@@ -211,9 +227,10 @@ static void refresh(void)
     set(details, MUIA_Floattext_Text, (IPTR)"");
     free_rows();
 
-    LONG status = PasOpenCatalog(NULL, &catalog);
+    LONG status = open_catalog(&catalog);
     if (status == PAS_UNAVAILABLE) {
-        show_message("\33cNo catalog: the PASSARELA: assign is not available.");
+        show_message(conventional ? "\33cNo conventional catalog root is available." :
+                                    "\33cNo catalog: the PASSARELA: assign is not available.");
         set(list, MUIA_List_Quiet, FALSE);
         return;
     }
@@ -254,8 +271,9 @@ static void refresh(void)
         if (row_count == 0)
             show_message("\33cThe catalog is empty. Register packages with the Passarela command.");
         else {
-            snprintf(line, sizeof(line), "\33c%lu package%s in PASSARELA:", (unsigned long)row_count,
-                     row_count == 1 ? "" : "s");
+            snprintf(line, sizeof(line), "\33c%lu package%s in %s", (unsigned long)row_count,
+                     row_count == 1 ? "" : "s", selected_root ? s(selected_root) :
+                     (conventional ? "MODELS:" : "PASSARELA:"));
             show_message(line);
         }
     } else {
@@ -278,6 +296,9 @@ static void show_selected(void)
     struct Row *row = selected();
     set(details, MUIA_Floattext_Text, (IPTR)(row && row->details ? row->details : ""));
     set(assess_button, MUIA_Disabled, row == NULL);
+    set(verify_button, MUIA_Disabled, row == NULL);
+    set(unregister_button, MUIA_Disabled, !row || !conventional || !selected_root);
+    set(delete_button, MUIA_Disabled, !row || !conventional || !selected_root);
 }
 
 /* Asks the engine about every file of the selected package and appends
@@ -286,7 +307,7 @@ static void assess(void)
 {
     struct Row *row = selected();
     struct PasCatalog *catalog;
-    if (!row || PasOpenCatalog(NULL, &catalog) != PAS_OK)
+    if (!row || open_catalog(&catalog) != PAS_OK)
         return;
     set(app, MUIA_Application_Sleep, TRUE);
     struct PasLease *lease;
@@ -339,6 +360,60 @@ static void assess(void)
     set(app, MUIA_Application_Sleep, FALSE);
 }
 
+static void administer(IPTR action)
+{
+    struct Row *row = selected();
+    struct PasCatalog *catalog;
+    if (!row || open_catalog(&catalog) != PAS_OK)
+        return;
+    struct PasLease *lease;
+    ULONG flags = PAS_RESOLVE_ANY_STATE | (action == ID_VERIFY ? PAS_RESOLVE_VERIFY : 0);
+    LONG status = PasResolve(catalog, (CONST_STRPTR)row->key, flags, NULL, &lease);
+    if (status == PAS_OK && action == ID_VERIFY) {
+        FreeVec(row->details);
+        row->details = NULL;
+        row->format[0] = 0;
+        describe(lease, row);
+        status = PasGetLeaseStatus(lease);
+        PasReleaseLease(lease);
+        show_selected();
+    } else if (status == PAS_OK) {
+        struct PasPackageInfo package = {.size = sizeof(package)};
+        struct PasLeaseOrigin origin = {.size = sizeof(origin)};
+        status = PasGetPackageInfo(lease, &package);
+        if (status == PAS_OK && action == ID_DELETE)
+            status = PasGetLeaseOrigin(lease, &origin);
+        struct Text prompt = {0};
+        char alias[sizeof(row->key)];
+        snprintf(alias, sizeof(alias), "%s", s(package.alias));
+        if (status == PAS_OK && action == ID_DELETE) {
+            text_add(&prompt, "Permanently delete files from this placement?\nShared files will be preserved.\n\n");
+            for (ULONG i = 0; i < package.file_count; ++i) {
+                struct PasFileInfo file = {.size = sizeof(file)};
+                if (PasGetFileInfo(lease, i, &file) == PAS_OK)
+                    text_add(&prompt, "%s\n", s(file.path));
+            }
+        } else if (status == PAS_OK) {
+            text_add(&prompt, "Remove the catalog registration for %s?\nThe files will be preserved.", alias);
+        }
+        PasReleaseLease(lease);
+        if (status == PAS_OK && prompt.data) {
+            IPTR request_args[] = {(IPTR)prompt.data};
+            const char *button = action == ID_DELETE ? "Delete|Cancel" : "Unregister|Cancel";
+            if (MUI_RequestA(app, window, 0, (STRPTR)"Passarela", (STRPTR)button,
+                             (STRPTR)"%s", request_args) == 1) {
+                status = action == ID_DELETE ? PasDeletePlacement(catalog, &package.id, &origin.placement)
+                                             : PasUnregister(catalog, (CONST_STRPTR)alias);
+                refresh();
+            }
+        }
+        FreeVec(prompt.data);
+    }
+    PasCloseCatalog(catalog);
+    if (status != PAS_OK)
+        show_message((const char *)PasStatusText(status));
+}
+
 /* ---- list display ---- */
 
 /* MUIA_List_DisplayHook: object is the column array, message the entry
@@ -368,8 +443,8 @@ static struct Hook display_hook = {{NULL, NULL}, (HOOKFUNC)display_function, NUL
 
 int main(void)
 {
-    IPTR args[2] = {0, 0};
-    struct RDArgs *rd = ReadArgs((CONST_STRPTR)"SELECT/K,ASSESS/S", args, NULL);
+    IPTR args[4] = {0};
+    struct RDArgs *rd = ReadArgs((CONST_STRPTR)"SELECT/K,ASSESS/S,CONVENTIONAL/S,ROOT/K", args, NULL);
     if (!rd) {
         PrintFault(IoErr(), (CONST_STRPTR)"Passarela");
         return RETURN_FAIL;
@@ -380,6 +455,9 @@ int main(void)
         FreeArgs(rd);
         return RETURN_FAIL;
     }
+
+    conventional = args[2] != 0;
+    selected_root = (CONST_STRPTR)args[3];
 
     app = ApplicationObject,
         MUIA_Application_Title, (IPTR)"Passarela",
@@ -417,6 +495,9 @@ int main(void)
                 Child, HGroup,
                     Child, refresh_button = SimpleButton("_Refresh"),
                     Child, assess_button = SimpleButton("_Assess compatibility"),
+                    Child, verify_button = SimpleButton("_Verify checksum"),
+                    Child, unregister_button = SimpleButton("_Unregister"),
+                    Child, delete_button = SimpleButton("_Delete files"),
                 End,
             End,
         End,
@@ -435,12 +516,19 @@ int main(void)
              MUIM_Application_ReturnID, ID_REFRESH);
     DoMethod(assess_button, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
              MUIM_Application_ReturnID, ID_ASSESS);
+    DoMethod(verify_button, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
+             MUIM_Application_ReturnID, ID_VERIFY);
+    DoMethod(unregister_button, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
+             MUIM_Application_ReturnID, ID_UNREGISTER);
+    DoMethod(delete_button, MUIM_Notify, MUIA_Pressed, FALSE, (IPTR)app, 2,
+             MUIM_Application_ReturnID, ID_DELETE);
     DoMethod(list, MUIM_Notify, MUIA_List_Active, MUIV_EveryTime, (IPTR)app, 2,
              MUIM_Application_ReturnID, ID_SELECT);
     set(assess_button, MUIA_Disabled, TRUE);
 
     set(window, MUIA_Window_Open, TRUE);
     refresh();
+    show_selected();
     if (args[0]) {
         for (ULONG i = 0; i < row_count; ++i)
             if (!strcmp(rows[i].key, (const char *)args[0]) || !strcmp(rows[i].name, (const char *)args[0]))
@@ -457,12 +545,16 @@ int main(void)
         IPTR id = DoMethod(app, MUIM_Application_NewInput, (IPTR)&signals);
         if (id == (IPTR)MUIV_Application_ReturnID_Quit)
             break;
-        if (id == ID_REFRESH)
+        if (id == ID_REFRESH) {
             refresh();
+            show_selected();
+        }
         else if (id == ID_ASSESS)
             assess();
         else if (id == ID_SELECT)
             show_selected();
+        else if (id == ID_VERIFY || id == ID_UNREGISTER || id == ID_DELETE)
+            administer(id);
         if (signals) {
             signals = Wait(signals | SIGBREAKF_CTRL_C);
             if (signals & SIGBREAKF_CTRL_C)

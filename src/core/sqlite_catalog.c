@@ -35,7 +35,8 @@ static const char create_schema[] =
     " name TEXT PRIMARY KEY COLLATE NOCASE CHECK(length(name) BETWEEN 1 AND 128),"
     " package BLOB NOT NULL REFERENCES packages(id)"
     ") WITHOUT ROWID, STRICT;"
-    "CREATE INDEX aliases_package ON aliases(package);";
+    "CREATE INDEX aliases_package ON aliases(package);"
+    "CREATE INDEX components_location ON components(location COLLATE NOCASE);";
 
 static int status_for(int rc)
 {
@@ -293,8 +294,8 @@ static int read_package(sqlite3 *db, const char *key, struct pas_sql_package *re
         return PAS_INVALID;
     sqlite3_stmt *stmt = NULL;
     const char *sql = by_id
-        ? "SELECT id,manifest FROM packages WHERE id=?1"
-        : "SELECT p.id,p.manifest FROM aliases a JOIN packages p ON p.id=a.package WHERE a.name=?1";
+        ? "SELECT id,manifest,NULL FROM packages WHERE id=?1"
+        : "SELECT p.id,p.manifest,a.name FROM aliases a JOIN packages p ON p.id=a.package WHERE a.name=?1";
     int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
     if (rc == SQLITE_OK && by_id) {
         pas_hex_decode(key, PAS_DIGEST_HEX, id);
@@ -306,12 +307,19 @@ static int read_package(sqlite3 *db, const char *key, struct pas_sql_package *re
         rc = sqlite3_step(stmt);
     int status = rc == SQLITE_DONE ? PAS_NOT_FOUND : status_for(rc);
     if (rc == SQLITE_ROW) {
+        const char *alias = (const char *)sqlite3_column_text(stmt, 2);
+        int alias_bytes = sqlite3_column_bytes(stmt, 2);
+        result->alias[0] = 0;
         const void *digest = sqlite3_column_blob(stmt, 0);
         const void *manifest = sqlite3_column_blob(stmt, 1);
         int size = sqlite3_column_bytes(stmt, 1);
         status = PAS_MALFORMED;
         if (digest && sqlite3_column_bytes(stmt, 0) == PAS_DIGEST_BYTES &&
-            manifest && size > 0 && (unsigned)size <= PAS_MANIFEST_MAX_BYTES) {
+            manifest && size > 0 && (unsigned)size <= PAS_MANIFEST_MAX_BYTES &&
+            (by_id || (alias && alias_bytes > 0 && (unsigned)alias_bytes <= PAS_ALIAS_MAX &&
+                       pas_strnlen(alias, (size_t)alias_bytes) == (size_t)alias_bytes && pas_valid_alias(alias)))) {
+            if (alias)
+                pas_copy(result->alias, alias, (size_t)alias_bytes + 1);
             uint8_t actual[PAS_DIGEST_BYTES];
             pas_copy(result->id, digest, PAS_DIGEST_BYTES);
             pas_copy(result->manifest, manifest, (size_t)size);
@@ -326,11 +334,13 @@ static int read_package(sqlite3 *db, const char *key, struct pas_sql_package *re
     return status;
 }
 
+static int load_date(sqlite3_stmt *stmt, int col, struct pas_date *date);
+
 static int choose_placement(sqlite3 *db, const uint8_t *choice, struct pas_sql_package *result)
 {
     sqlite3_stmt *stmt = NULL;
     int rc = sqlite3_prepare_v2(db,
-        "SELECT id,(SELECT count(*) FROM placements WHERE package=?1) FROM placements"
+        "SELECT id,(SELECT count(*) FROM placements WHERE package=?1),days,minute,tick FROM placements"
         " WHERE package=?1 AND (?2 IS NULL OR id=?2) ORDER BY id LIMIT 1", -1, &stmt, NULL);
     if (rc == SQLITE_OK)
         rc = bind_id(stmt, 1, result->id);
@@ -344,7 +354,7 @@ static int choose_placement(sqlite3 *db, const uint8_t *choice, struct pas_sql_p
         sqlite3_int64 count = sqlite3_column_int64(stmt, 1);
         status = PAS_MALFORMED;
         if (id && sqlite3_column_bytes(stmt, 0) == PAS_DIGEST_BYTES &&
-            count > 0 && count <= UINT32_MAX) {
+            count > 0 && count <= UINT32_MAX && load_date(stmt, 2, &result->registered) == PAS_OK) {
             pas_copy(result->placement, id, PAS_DIGEST_BYTES);
             result->placement_count = (unsigned)count;
             status = PAS_OK;
@@ -470,6 +480,147 @@ int pas_sql_federate(const struct pas_sql_root *roots, unsigned count, const cha
             return PAS_CANCELED;
     }
     return PAS_OK;
+}
+
+int pas_sql_visit_aliases(sqlite3 *db, pas_sql_alias_visitor visit, void *context)
+{
+    if (!db || !visit)
+        return PAS_INVALID;
+    sqlite3_stmt *stmt = NULL;
+    int rc = sqlite3_prepare_v2(db, "SELECT name,package FROM aliases ORDER BY name",
+                                -1, &stmt, NULL);
+    int status = status_for(rc);
+    if (rc == SQLITE_OK) {
+        while ((rc = sqlite3_step(stmt)) == SQLITE_ROW) {
+            const char *alias = (const char *)sqlite3_column_text(stmt, 0);
+            int bytes = sqlite3_column_bytes(stmt, 0);
+            const void *id = sqlite3_column_blob(stmt, 1);
+            if (!alias || bytes <= 0 || (unsigned)bytes > PAS_ALIAS_MAX ||
+                pas_strnlen(alias, (size_t)bytes) != (size_t)bytes || !pas_valid_alias(alias) ||
+                !id || sqlite3_column_bytes(stmt, 1) != PAS_DIGEST_BYTES) {
+                status = PAS_MALFORMED;
+                break;
+            }
+            status = visit(alias, id, context);
+            if (status != PAS_OK)
+                break;
+        }
+        if (status == PAS_OK && rc != SQLITE_DONE)
+            status = status_for(rc);
+    }
+    sqlite3_finalize(stmt);
+    return status;
+}
+
+int pas_sql_set_alias(sqlite3 *db, const char *alias, const uint8_t id[PAS_DIGEST_BYTES], int replace)
+{
+    if (!db || !id || !pas_valid_alias(alias))
+        return PAS_INVALID;
+    sqlite3_stmt *stmt = NULL;
+    int rc = sqlite3_prepare_v2(db, "SELECT 1 FROM packages WHERE id=?1", -1, &stmt, NULL);
+    if (rc == SQLITE_OK)
+        rc = bind_id(stmt, 1, id);
+    if (rc == SQLITE_OK)
+        rc = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    if (rc != SQLITE_ROW)
+        return rc == SQLITE_DONE ? PAS_NOT_FOUND : status_for(rc);
+    if (!replace)
+        return put_alias(db, alias, id);
+
+    stmt = NULL;
+    rc = sqlite3_prepare_v2(db, "INSERT INTO aliases VALUES(?1,?2)"
+                           " ON CONFLICT(name) DO UPDATE SET package=excluded.package", -1, &stmt, NULL);
+    if (rc == SQLITE_OK)
+        rc = sqlite3_bind_text(stmt, 1, alias, -1, SQLITE_STATIC);
+    if (rc == SQLITE_OK)
+        rc = bind_id(stmt, 2, id);
+    if (rc == SQLITE_OK)
+        rc = step_write(stmt);
+    sqlite3_finalize(stmt);
+    return status_for(rc);
+}
+
+int pas_sql_update_verification(sqlite3 *db, const uint8_t id[PAS_DIGEST_BYTES],
+                                const uint8_t placement[PAS_DIGEST_BYTES], unsigned ordinal,
+                                const struct pas_location_rec *location)
+{
+    sqlite3_stmt *stmt = NULL;
+    int rc = sqlite3_prepare_v2(db,
+        "UPDATE components SET days=?5,minute=?6,tick=?7,integrity=?8,"
+        " verified_days=?9,verified_minute=?10,verified_tick=?11"
+        " WHERE package=?1 AND placement=?2 AND ordinal=?3 AND location=?4",
+        -1, &stmt, NULL);
+    if (rc == SQLITE_OK)
+        rc = bind_id(stmt, 1, id);
+    if (rc == SQLITE_OK)
+        rc = bind_id(stmt, 2, placement);
+    if (rc == SQLITE_OK)
+        rc = sqlite3_bind_int(stmt, 3, (int)ordinal);
+    if (rc == SQLITE_OK)
+        rc = sqlite3_bind_text(stmt, 4, location->path, -1, SQLITE_STATIC);
+    if (rc == SQLITE_OK)
+        rc = bind_date(stmt, 5, location->date);
+    if (rc == SQLITE_OK)
+        rc = sqlite3_bind_int(stmt, 8, location->integrity);
+    if (rc == SQLITE_OK)
+        rc = bind_date(stmt, 9, location->verified);
+    if (rc == SQLITE_OK)
+        rc = step_write(stmt);
+    sqlite3_finalize(stmt);
+    return status_for(rc);
+}
+
+int pas_sql_check_shared(sqlite3 *db, const char *path, const uint8_t *package,
+                         const uint8_t *placement)
+{
+    sqlite3_stmt *stmt = NULL;
+    const char *sql = package && placement
+        ? "SELECT 1 FROM components WHERE location=?1 COLLATE NOCASE"
+          " AND NOT(package=?2 AND placement=?3) LIMIT 1"
+        : "SELECT 1 FROM components WHERE location=?1 COLLATE NOCASE LIMIT 1";
+    int rc = sqlite3_prepare_v2(db, sql, -1, &stmt, NULL);
+    if (rc == SQLITE_OK)
+        rc = sqlite3_bind_text(stmt, 1, path, -1, SQLITE_STATIC);
+    if (rc == SQLITE_OK && package && placement)
+        rc = bind_id(stmt, 2, package);
+    if (rc == SQLITE_OK && package && placement)
+        rc = bind_id(stmt, 3, placement);
+    if (rc == SQLITE_OK)
+        rc = sqlite3_step(stmt);
+    sqlite3_finalize(stmt);
+    if (rc == SQLITE_ROW)
+        return PAS_EXISTS;
+    return rc == SQLITE_DONE ? PAS_OK : status_for(rc);
+}
+
+int pas_sql_forget_placement(sqlite3 *db, const uint8_t id[PAS_DIGEST_BYTES],
+                             const uint8_t placement[PAS_DIGEST_BYTES])
+{
+    if (!db || !id || !placement)
+        return PAS_INVALID;
+    int rc = sqlite3_exec(db, "BEGIN IMMEDIATE", NULL, NULL, NULL);
+    if (rc != SQLITE_OK)
+        return status_for(rc);
+    static const char *const statements[] = {
+        "DELETE FROM placements WHERE package=?1 AND id=?2",
+        "DELETE FROM aliases WHERE package=?1 AND NOT EXISTS (SELECT 1 FROM placements WHERE package=?1)",
+        "DELETE FROM packages WHERE id=?1 AND NOT EXISTS (SELECT 1 FROM placements WHERE package=?1)",
+    };
+    int status = PAS_OK;
+    for (unsigned i = 0; i < sizeof(statements) / sizeof(statements[0]) && status == PAS_OK; ++i) {
+        sqlite3_stmt *stmt = NULL;
+        rc = sqlite3_prepare_v2(db, statements[i], -1, &stmt, NULL);
+        if (rc == SQLITE_OK)
+            rc = bind_id(stmt, 1, id);
+        if (rc == SQLITE_OK && i == 0)
+            rc = bind_id(stmt, 2, placement);
+        if (rc == SQLITE_OK)
+            rc = step_write(stmt);
+        sqlite3_finalize(stmt);
+        status = rc == SQLITE_OK && i == 0 && !sqlite3_changes(db) ? PAS_NOT_FOUND : status_for(rc);
+    }
+    return finish(db, status);
 }
 
 int pas_sql_unregister(sqlite3 *db, const char *alias)

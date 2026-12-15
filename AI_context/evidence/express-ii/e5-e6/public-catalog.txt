@@ -1,0 +1,29 @@
+PASS public-register: guest completed without crash
+PASS public-reboot: guest completed without crash
+PASS public registration on explicit root
+PASS same revision registered at a second placement
+PASS both placements visible to CLI
+PASS second catalog updated independently
+PASS write without selected root refused
+PASS unowned reserved directory refused
+PASS federated resolve finds one root and rejects ambiguity
+PASS quick check distinguishes externally missing component
+PASS only confirmed missing placement can be forgotten
+PASS valid alternate retained after reconciliation
+PASS restarted library resolves and verifies checksum
+PASS physical deletion requires confirmation
+PASS separate consumer held a live lease
+PASS physical deletion respects the lease and succeeds after release
+PASS selected file removed physically
+PASS other placement preserved
+PASS confirmed deletion of an unregistered discovery
+PASS unregistered file removed physically
+PASS registered a file on an independent volume
+PASS temporarily unmounted volume reports offline
+PASS offline placement is preserved
+PASS list reports both roots and retains the offline record
+PASS discovery refresh finds an uncatalogued model on disk
+PASS public unregister removes metadata
+PASS other root remains resolvable
+PASS external weights preserved
+PASS external sidecar preserved

@@ -32,3 +32,7 @@ check: check-host check-hosted-x86_64
 
 clean:
 	rm -rf .passarela-build/host .passarela-build/hosted-x86_64 .passarela-build/checks
+
+.PHONY: hosted-x86_64-conventional
+hosted-x86_64-conventional:
+	+python3 build_support/sqlite_hosted.py

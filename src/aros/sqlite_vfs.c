@@ -1,7 +1,7 @@
-/* E4 qualification adapter for the pinned SQLite Unix file operations. */
+/* Native barriers for the pinned SQLite Unix file operations. */
 #include "sqlite3.c"
 
-#include "../../src/aros/storage_barrier.h"
+#include "storage_barrier.h"
 
 static int sync_parent(const char *path)
 {
@@ -12,12 +12,14 @@ static int sync_parent(const char *path)
     return SQLITE_IOERR_DIR_FSYNC;
 }
 
+#ifdef PAS_SQLITE_TEST
 static int fail_next_sync;
 
 void pas_probe_fail_next_sync(void)
 {
     fail_next_sync = 1;
 }
+#endif
 
 static int strict_sync(sqlite3_file *file, int flags)
 {
@@ -28,10 +30,12 @@ static int strict_sync(sqlite3_file *file, int flags)
 
     /* The native volume barrier commits both dirty file data and namespace
        changes. Never take the Unix directory-sync error fallback. */
+#ifdef PAS_SQLITE_TEST
     if (fail_next_sync) {
         fail_next_sync = 0;
         return sync_parent("SYS:unsupported.db");
     }
+#endif
     return native->zPath ? sync_parent(native->zPath) : SQLITE_IOERR_DIR_FSYNC;
 }
 
@@ -59,7 +63,7 @@ static int strict_open(sqlite3_vfs *vfs, const char *path, sqlite3_file *file,
     return rc;
 }
 
-int pas_probe_strict_vfs(sqlite3_vfs *vfs)
+int pas_sqlite_vfs(sqlite3_vfs *vfs)
 {
     sqlite3_vfs *upstream = sqlite3_vfs_find("unix-none");
     if (!upstream)

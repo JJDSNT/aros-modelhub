@@ -18,6 +18,8 @@ struct pas_sql_package {
     uint8_t id[PAS_DIGEST_BYTES];
     uint8_t placement[PAS_DIGEST_BYTES];
     unsigned placement_count;
+    struct pas_date registered;
+    char alias[PAS_ALIAS_MAX + 1];
     char manifest[PAS_MANIFEST_MAX_BYTES + 1];
     struct pas_file files[PAS_MANIFEST_MAX_FILES];
     char paths[PAS_MANIFEST_MAX_FILES][PAS_PATH_MAX + 1];
@@ -44,6 +46,18 @@ typedef int (*pas_sql_root_visitor)(const char *root, int status,
                                    const struct pas_sql_package *result, void *context);
 int pas_sql_federate(const struct pas_sql_root *roots, unsigned count, const char *alias_or_id,
                      struct pas_sql_package *scratch, pas_sql_root_visitor visit, void *context);
+typedef int (*pas_sql_alias_visitor)(const char *alias, const uint8_t id[PAS_DIGEST_BYTES],
+                                     void *context);
+int pas_sql_visit_aliases(sqlite3 *db, pas_sql_alias_visitor visit, void *context);
+int pas_sql_set_alias(sqlite3 *db, const char *alias, const uint8_t id[PAS_DIGEST_BYTES], int replace);
+int pas_sql_update_verification(sqlite3 *db, const uint8_t id[PAS_DIGEST_BYTES],
+                                const uint8_t placement[PAS_DIGEST_BYTES], unsigned ordinal,
+                                const struct pas_location_rec *location);
+/* Returns PAS_EXISTS when a path belongs to another placement. */
+int pas_sql_check_shared(sqlite3 *db, const char *path, const uint8_t *package,
+                         const uint8_t *placement);
+int pas_sql_forget_placement(sqlite3 *db, const uint8_t id[PAS_DIGEST_BYTES],
+                             const uint8_t placement[PAS_DIGEST_BYTES]);
 int pas_sql_unregister(sqlite3 *db, const char *alias);
 
 #endif

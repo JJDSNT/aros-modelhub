@@ -319,7 +319,11 @@ int main(int argc, char **argv)
     InferenceBase = OpenLibrary((CONST_STRPTR) "inference.library", INF_MODEL_QUERY_VERSION);
     CHECK(PassarelaBase && InferenceBase);
     struct PasCatalog *catalog = NULL;
-    CHECK(PasOpenCatalog(NULL, &catalog) == PAS_OK);
+    struct TagItem options[] = {{PASA_Conventional, TRUE}, {TAG_DONE, 0}};
+    BOOL conventional = argc > 3 && !strcmp(argv[argc - 1], "CONVENTIONAL");
+    if (conventional)
+        --argc;
+    CHECK(PasOpenCatalog(conventional ? options : NULL, &catalog) == PAS_OK);
     int rc = 20;
     if (!strcmp(argv[1], "language") && argc == 4)
         rc = language(catalog, argv[2], argv[3]);

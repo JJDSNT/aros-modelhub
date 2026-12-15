@@ -1,6 +1,6 @@
-/* Test library CRT ownership adapted from aros-inference src/runtime/crt.c
+/* Library CRT ownership adapted from aros-inference src/runtime/crt.c
  * (MIT, Copyright 2026 Jaime Dias). Keep the per-task CRT alive independently
- * of the first client and stop the owner before the test library expunges. */
+ * of the first client and stop the owner before the library expunges. */
 #include <aros/symbolsets.h>
 #include <dos/dos.h>
 #include <dos/dosextens.h>
@@ -91,7 +91,7 @@ static int runtime_start(struct ExecBase *sysbase)
 {
     (void)sysbase;
     runtime = CreateNewProcTags(
-        NP_Entry, (IPTR)runtime_entry, NP_Name, (IPTR)"passarela-e4-runtime",
+        NP_Entry, (IPTR)runtime_entry, NP_Name, (IPTR)"passarela-sqlite-runtime",
         NP_StackSize, 65536, NP_CopyVars, (IPTR)FALSE,
         NP_Input, BNULL, NP_Output, BNULL, NP_Error, BNULL,
         NP_CloseInput, (IPTR)FALSE, NP_CloseOutput, (IPTR)FALSE, NP_CloseError, (IPTR)FALSE,

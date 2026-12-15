@@ -26,6 +26,34 @@ Hosted x86_64, with the qualified pair in `~/aros-sdk` (`AROS_SDK` selects anoth
 
 Outputs go to `.passarela-build/`. The `Passarela` command registers and inspects packages, for example `Passarela REGISTER piper Work:voice.onnx Work:voice.onnx.json ROLES=weights,config`. The current Express implementation uses `PASSARELA:`; the accepted next architecture replaces it with `MODELS:` (including multiassigns), OCI Image Layout, ModelPack and SQLite. No legacy fallback is required. `Passarela ASSESS <alias>` asks inference.library (version 7 or later, when present) about each file; applications load a package through inference.library with `pas_inf_load` from `<passarela/inference.h>` (`-lpasinference`).
 
+### Conventional SQLite catalog
+
+Build with `make hosted-x86_64-conventional`. The profile stages under
+`.passarela-build/conventional/library/stage`. Use `CONVENTIONAL` with the
+Shell command or the Zune viewer. Reads without `ROOT=` cover the physical
+roots in `MODELS:`; writes and placement selection require an explicit root.
+
+```text
+Passarela REGISTER piper Work:voice.onnx Work:voice.json ROLES=weights,config ROOT=Work:Models CONVENTIONAL
+Passarela LIST CONVENTIONAL
+Passarela PLACEMENTS piper ROOT=Work:Models CONVENTIONAL
+Passarela REFRESH piper ROOT=Work:Models CONVENTIONAL
+Passarela VERIFY piper ROOT=Work:Models CONVENTIONAL
+Passarela DISCOVER CONVENTIONAL
+```
+
+`PLACEMENT=<id>` selects a complete location for inspection or verification.
+`FORGETMISSING` removes the metadata of a selected placement with a confirmed
+missing component and preserves offline placements. `UNREGISTER` removes
+catalog metadata only. `DELETE` requires a package and placement, and
+`DELETEFILE` takes the exact path of one discovered file. Both require
+confirmation. After a partially failed physical deletion, run `REFRESH` to
+inspect the remaining files before correcting the catalog.
+
+SQLite writes require a volume with the qualified synchronization barrier.
+The hosted tests use AFS on a scratch image backed by `hostdisk.device`.
+Hosted `SYS:` uses a different handler and rejects the required barrier.
+
 ## Documentation
 
 - [Architecture](docs/architecture.md)

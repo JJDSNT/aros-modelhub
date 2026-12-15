@@ -4,7 +4,7 @@
 #include <sqlite3.h>
 #include <string.h>
 
-int pas_probe_strict_vfs(sqlite3_vfs *vfs);
+int pas_sqlite_vfs(sqlite3_vfs *vfs);
 void pas_probe_fail_next_sync(void);
 int pas_probe_catalog_action(sqlite3 *db, const char *action);
 
@@ -44,7 +44,7 @@ LONG PasProbeSqlite(CONST_STRPTR native_path, CONST_STRPTR native_action)
     sqlite3_config(SQLITE_CONFIG_LOG, report, NULL);
     sqlite3_initialize();
     sqlite3_vfs vfs;
-    if (pas_probe_strict_vfs(&vfs) != SQLITE_OK) {
+    if (pas_sqlite_vfs(&vfs) != SQLITE_OK) {
         UnLock(lock);
         return 20;
     }
