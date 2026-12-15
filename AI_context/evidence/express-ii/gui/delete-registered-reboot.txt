@@ -1,0 +1,8 @@
+> Mount E4: FROM SYS:E4Mount
+rc=0
+> Passarela REFRESH gui ROOT=E4:Models CONVENTIONAL
+status not found
+rc=20
+> List E4:Models/fixture.onnx
+List: object not found
+rc=20

@@ -39,3 +39,15 @@ Record deferred findings with rationale, dependencies and links to relevant issu
   independent consumers of the resident Inference library to be qualified.
   The deferred engine-backed Zune compatibility exercise and native E7
   qualification remain outstanding. See [the separate issue records](bugs.md).
+
+## Passarela branch consolidation
+
+The persistent Passarela checkout now follows `main`. The qualified Zune
+registered-file deletion check confirms after reboot that both the selected
+file and its catalog placement were removed.
+[Guest evidence](evidence/express-ii/gui/delete-registered-reboot.txt)
+
+The original checkout retains the local recovery stash `0e2dc65`. It
+contains an older E3 screenshot-runner change for modified, missing, empty
+and absent-assign views. Its engine-backed run is unqualified and remains
+a reference for later E3/E7 regression work.

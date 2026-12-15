@@ -74,6 +74,26 @@ def main():
         print(f"FAIL Zune unregistration did not preserve the source: {output} {listing}")
         return 1
     print("PASS Zune unregistration removed catalog metadata and preserved the source")
+    display = os.environ.pop("DISPLAY")
+    try:
+        restored = hosted.sections(hosted.boot(guest, "restore", [mount, register], 20))
+    finally:
+        os.environ["DISPLAY"] = display
+    if hosted.step(restored, register)[0][1] != "0":
+        return 1
+    if not snapshot(guest, mount, "delete-registered", ""):
+        return 1
+    display = os.environ.pop("DISPLAY")
+    try:
+        result = hosted.sections(hosted.boot(guest, "inspect-delete", [mount, inspect, preserved], 20))
+    finally:
+        os.environ["DISPLAY"] = display
+    output, rc = hosted.step(result, inspect)[0]
+    listing, file_rc = hosted.step(result, preserved)[0]
+    if rc == "0" or "not found" not in output or file_rc == "0" or "object not found" not in listing.lower():
+        print(f"FAIL Zune registered deletion did not remove the file and placement: {output} {listing}")
+        return 1
+    print("PASS Zune confirmed physical deletion removed the registered file and its catalog placement")
     print(f"PASS conventional Zune catalog and labeled statistics preview without Inference. Evidence: {hosted.OUT}")
     return 0
 
@@ -137,6 +157,16 @@ def snapshot(guest, mount, name, options):
                     process.wait(timeout=10)
                 except subprocess.TimeoutExpired:
                     print("FAIL Zune did not close after confirming unregistration")
+                    return False
+            if name == "delete-registered":
+                click(603, 524)
+                subprocess.run(["import", "-window", "root", hosted.OUT / "delete-registered-request.png"], check=True)
+                click(262, 335)  # Confirm physical deletion
+                click(88, 52)  # Close the viewer
+                try:
+                    process.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    print("FAIL Zune did not close after confirming registered deletion")
                     return False
             return True
         finally:
