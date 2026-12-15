@@ -56,12 +56,28 @@ def main():
         "Passarela REGISTER piper SYS:Models/faber.ort SYS:Models/pt_BR-faber-medium.onnx.json ROLES=weights,config MODALITY=speech-synthesis LICENSE=MIT",
         "Passarela REGISTER gpt2 SYS:Models/gpt2.gguf ROLES=weights"], 600)
 
+    shot(g, "e3-passarela", [assign], "SELECT=smollm ASSESS")
+    # Quick-check states: gpt2's file grows (modified), Piper's config goes (missing).
+    with (g / "Models/gpt2.gguf").open("ab") as f:
+        f.write(b"\0")
+    (g / "Models/pt_BR-faber-medium.onnx.json").rename(g / "Models/moved.json")
+    shot(g, "e3-states", [assign], "SELECT=piper")
+    # An empty catalog, then no PASSARELA: assign at all.
+    (g / "Empty").mkdir()
+    shot(g, "e3-empty", ["Assign PASSARELA: SYS:Empty"], "")
+    shot(g, "e3-no-assign", [], "")
+
+
+def shot(g, name, setup, arguments):
+    """Boots, starts the viewer with arguments, captures the screen once it
+    reports its window open, and stops the guest."""
     log = g / "gui.log"
     log.write_text("")
     (g / "S/Startup-Sequence").write_text("\n".join([
-        "FailAt 21", "SetClock LOAD", "Stack 262144", "Assign ENV: RAM:", "Assign T: RAM:", assign,
-        "SYS:Tools/Passarela SELECT=smollm ASSESS >>SYS:gui.log", "C:Shutdown"]) + "\n")
-    with (OUT / "gui.boot.log").open("wb") as out:
+        "FailAt 21", "SetClock LOAD", "Stack 262144", "Assign ENV: RAM:", "Assign T: RAM:", *setup,
+        f"SYS:Tools/Passarela {arguments} >>SYS:gui.log", "C:Shutdown"]) + "\n")
+    path = OUT / f"{name}.png"
+    with (OUT / f"{name}.boot.log").open("wb") as out:
         p = subprocess.Popen(["./boot/linux/AROSBootstrap"], cwd=g, stdin=subprocess.PIPE,
                              stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
         p.stdin.write(b"Execute S:Startup-Sequence\nEndCLI\n")
@@ -72,13 +88,10 @@ def main():
                 break
             time.sleep(0.5)
         time.sleep(3)
-        shot = OUT / "e3-passarela.png"
-        subprocess.run(["import", "-window", "root", "-crop", "800x600+0+0", "+repage", shot], check=False)
+        subprocess.run(["import", "-window", "root", "-crop", "800x600+0+0", "+repage", path], check=False)
         os.killpg(p.pid, 9)
         p.wait()
-    print(log.read_text(errors="replace"))
-    print("screenshot", shot if shot.exists() else "missing")
-
+    print(name, log.read_text(errors="replace").strip(), path if path.exists() else "missing")
 
 if __name__ == "__main__":
     main()
