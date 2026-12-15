@@ -38,6 +38,6 @@ Outputs go to `.passarela-build/`. The `Passarela` command registers and inspect
 
 Status: Passarela Express (ISSUE-0001) in progress; E1 and E2 qualified on hosted x86_64, with documented limitations. License: [MIT](LICENSE).
 
-Conventional model directories and isolated managed OCI stores coexist under MODELS:. Passarela can catalog conventional files in place; importing into managed storage is optional. See the accepted local-store ADR.
+`Passarela ROOTS` lists the physical roots in the `MODELS:` multiassign. Conventional model directories and isolated managed OCI stores coexist under MODELS:. Passarela can catalog conventional files in place; importing into managed storage is optional. See the accepted local-store ADR.
 
 Express II is planned as two cumulative local-first checkpoints (E7 conventional, E13 hybrid); foundations anticipate remote references without mandatory remote implementation. See [ISSUE-0002](AI_context/issues/ISSUE-0002.md).

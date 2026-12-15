@@ -7,6 +7,7 @@
  * ROLES and FORMATS are comma lists aligned with the paths; an empty or
  * missing entry means role "other" and an inferred or unknown format.
  *   Passarela ALIAS <alias> TO=<alias|package id> [REPLACE]
+ *   Passarela ROOTS
  *   Passarela LIST
  *   Passarela INFO <alias|package id> [HASH]
  *   Passarela RESOLVE <alias|package id> [HASH]
@@ -327,6 +328,29 @@ static int do_assess(struct PasCatalog *catalog, IPTR *args)
     return rc;
 }
 
+static int list_model_roots(void)
+{
+    if (PassarelaBase->lib_Version == 0 && PassarelaBase->lib_Revision < 3)
+        return fail(PAS_UNSUPPORTED);
+    struct PasModelRoots *roots = calloc(1, sizeof(*roots));
+    if (!roots)
+        return fail(PAS_NO_MEMORY);
+    roots->size = sizeof(*roots);
+    LONG status = PasGetModelRoots(roots);
+    if (status == PAS_OK) {
+        for (ULONG i = 0; i < roots->count; ++i) {
+            const struct PasModelRoot *root = &roots->roots[i];
+            if (root->status == PAS_OK)
+                printf("%s%s\n", root->path,
+                       root->flags & PAS_MODEL_ROOT_READ_ONLY ? " (read-only volume)" : "");
+            else
+                printf("%s\n", PasStatusText(root->status));
+        }
+    }
+    free(roots);
+    return status == PAS_OK ? RETURN_OK : fail(status);
+}
+
 int main(void)
 {
     IPTR args[A_COUNT] = {0};
@@ -342,13 +366,19 @@ int main(void)
         FreeArgs(rd);
         return RETURN_FAIL;
     }
+    const char *action = (const char *)args[A_ACTION];
+    if (!strcasecmp(action, "ROOTS")) {
+        rc = list_model_roots();
+        CloseLibrary(PassarelaBase);
+        FreeArgs(rd);
+        return rc;
+    }
     struct TagItem tags[] = {{PASA_Root, args[A_ROOT]}, {TAG_DONE, 0}};
     struct PasCatalog *catalog;
     LONG status = PasOpenCatalog(args[A_ROOT] ? tags : NULL, &catalog);
     if (status != PAS_OK) {
         rc = fail(status);
     } else {
-        const char *action = (const char *)args[A_ACTION];
         if (!strcasecmp(action, "REGISTER"))
             rc = do_register(catalog, args);
         else if (!strcasecmp(action, "ALIAS"))

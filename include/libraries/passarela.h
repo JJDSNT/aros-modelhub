@@ -50,6 +50,25 @@
 #define PAS_INTEGRITY_VERIFIED 1
 #define PAS_INTEGRITY_MISMATCH 2
 
+/* Physical MODELS: roots. The caller sets size before PasGetModelRoots.
+ * A root with a failed lookup has an empty path and its own status.
+ * Read-only reports the volume's DOS write-protection flag. */
+#define PAS_MODEL_ROOTS_MAX 32
+#define PAS_MODEL_ROOT_PATH_BYTES 1025
+#define PAS_MODEL_ROOT_READ_ONLY 1
+
+struct PasModelRoot {
+    LONG status;
+    ULONG flags;
+    UBYTE path[PAS_MODEL_ROOT_PATH_BYTES];
+};
+
+struct PasModelRoots {
+    ULONG size;
+    ULONG count;
+    struct PasModelRoot roots[PAS_MODEL_ROOTS_MAX];
+};
+
 /* PasOpenCatalog tags. */
 #define PASA_Root (TAG_USER + 0x50530001) /* CONST_STRPTR, default "PASSARELA:" */
 

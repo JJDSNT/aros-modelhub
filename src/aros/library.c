@@ -745,6 +745,68 @@ static LONG hash_open_file(BPTR file, struct FileState *state, struct Hook *hook
 
 /* ---- public functions --------------------------------------------------- */
 
+LONG PasGetModelRoots(struct PasModelRoots *result)
+{
+    if (!result || result->size < sizeof(*result) || !is_process())
+        return PAS_INVALID;
+    result->count = 0;
+    APTR quiet = quiet_begin();
+    CONST_STRPTR name = (CONST_STRPTR)"MODELS:";
+    struct DevProc *proc = GetDeviceProc(name, NULL);
+    LONG status = proc ? PAS_OK : PAS_UNAVAILABLE;
+
+    while (proc) {
+        if (result->count == PAS_MODEL_ROOTS_MAX) {
+            FreeDeviceProc(proc);
+            status = PAS_LIMIT;
+            break;
+        }
+
+        struct PasModelRoot *root = &result->roots[result->count];
+        root->status = PAS_UNAVAILABLE;
+        root->flags = 0;
+        root->path[0] = 0;
+        BPTR lock = proc->dvp_Lock;
+        BOOL temporary = !lock;
+        if (temporary)
+            lock = Lock(name, SHARED_LOCK);
+        if (lock && NameFromLock(lock, root->path, sizeof(root->path))) {
+            root->status = PAS_OK;
+            struct InfoData info;
+            if (Info(lock, &info) && info.id_DiskState == ID_WRITE_PROTECTED)
+                root->flags |= PAS_MODEL_ROOT_READ_ONLY;
+        }
+        if (temporary && lock)
+            UnLock(lock);
+        if (root->status != PAS_OK)
+            root->path[0] = 0;
+
+        BOOL duplicate = FALSE;
+        if (root->status == PAS_OK) {
+            for (ULONG j = 0; j < result->count; ++j) {
+                if (result->roots[j].status == PAS_OK &&
+                    !pas_alias_compare((const char *)root->path,
+                                       (const char *)result->roots[j].path)) {
+                    duplicate = TRUE;
+                    break;
+                }
+            }
+        }
+        if (!duplicate)
+            ++result->count;
+
+        if (!(proc->dvp_Flags & DVPF_ASSIGN)) {
+            FreeDeviceProc(proc);
+            break;
+        }
+        proc = GetDeviceProc(name, proc);
+        if (!proc && IoErr() != ERROR_NO_MORE_ENTRIES)
+            status = PAS_IO;
+    }
+    quiet_end(quiet);
+    return status;
+}
+
 LONG PasOpenCatalog(const struct TagItem *tags, struct PasCatalog **result)
 {
     if (!result)

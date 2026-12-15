@@ -12,6 +12,9 @@ AROS_FLAGS := -std=gnu11 -O2 -fno-pic -fno-pie -Wa,-mrelax-relocations=no -Wall 
 AROS_CPP := -I$(INC) -I$(DEV)/include
 CLIENT_FLAGS := --sysroot=$(DEV) $(AROS_FLAGS) -Wno-missing-field-initializers $(AROS_CPP) -L$(DEV)/lib
 LIB_OBJECTS := $(addprefix $(OBJ)/,core/text.o core/manifest.o core/index.o aros/sha256_mbedtls.o aros/library.o aros/engine.o)
+PASSARELA_CONF ?= src/passarela.conf
+PASSARELA_EXTRA_OBJECTS ?=
+PASSARELA_EXTRA_LIBS ?=
 LIB := $(STAGE)/Libs/passarela.library
 HELPER := $(STAGE)/Developer/lib/libpasinference.a
 GENMODULE := $(OUT)/genmodule-path
@@ -51,7 +54,7 @@ $(GENMODULE): ports/sources.tsv build_support/build.sh $(PAIR_STAMP)
 	+@sh build_support/build.sh > $@.tmp
 	@mv $@.tmp $@
 
-$(GEN_SOURCES) $(PASS_HEADERS) &: src/passarela.conf $(GENMODULE)
+$(GEN_SOURCES) $(PASS_HEADERS) &: $(PASSARELA_CONF) $(GENMODULE)
 	@mkdir -p $(GEN) $(foreach header,$(PASS_HEADERS),$(dir $(header)))
 	"$$(cat $(GENMODULE))" -c $< -d $(GEN) writefiles passarela library
 	"$$(cat $(GENMODULE))" -c $< -d $(GEN) writelibdefs passarela library
@@ -81,9 +84,9 @@ $(OBJ)/%.o: $(GEN)/passarela_%.c $(GEN)/passarela_libdefs.h $(PAIR_STAMP) build_
 	@mkdir -p $(@D)
 	$(AROS_CC) $(filter-out -Wall -Wextra -Werror -Wno-pointer-sign,$(AROS_FLAGS)) $(AROS_CPP) -I$(GEN) -include passarela_libdefs.h -MMD -MP -c $< -o $@
 
-$(LIB): $(OBJ)/start.o $(LIB_OBJECTS) $(OBJ)/end.o $(PAIR_STAMP) build_support/hosted.mk
+$(LIB): $(OBJ)/start.o $(LIB_OBJECTS) $(PASSARELA_EXTRA_OBJECTS) $(OBJ)/end.o $(PAIR_STAMP) build_support/hosted.mk
 	@mkdir -p $(@D)
-	$(AROS_CC) -nostartfiles -L$(DEV)/lib $(filter %.o,$^) $(DEV)/lib/libmbedcrypto.a -ldos64 -lutility $(DEV)/lib/libautoinit.a -Wl,-Map,$(OUT)/passarela.map -o $@
+	$(AROS_CC) -nostartfiles -L$(DEV)/lib $(filter %.o,$^) $(DEV)/lib/libmbedcrypto.a -ldos64 -lutility $(PASSARELA_EXTRA_LIBS) $(DEV)/lib/libautoinit.a -Wl,-Map,$(OUT)/passarela.map -o $@
 
 $(OBJ)/client/%.o: src/client/%.c $(PASS_HEADERS) $(INC)/libraries/passarela.h $(INC)/passarela/inference.h $(ENGINE_HEADERS) $(ENGINE)/libraries/inference.h $(PAIR_STAMP) build_support/hosted.mk
 	@mkdir -p $(@D)

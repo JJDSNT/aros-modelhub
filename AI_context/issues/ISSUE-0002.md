@@ -90,3 +90,16 @@ Reproduce with `python3 tests/hosted_sqlite.py` on the qualified hosted x86_64 p
 - The probe serializes the entire database lifetime with one exclusive `RAM:` lock before entering SQLite's `unix-none` VFS. A second shell process was blocked while a writer held a transaction. After the writer closed, the reader saw the previously committed value.
 - With a transaction still open at guest shutdown and a rollback journal present, the next boot replayed two pages, preserved the committed value, discarded the uncommitted table and removed the journal.
 - The Unix VFS still logs `openDirectory(.)` with errno 22 when syncing journal directory metadata. The probe uses a standalone CLI, a single test lock and already-qualified native input paths. A production adapter still needs canonical physical-root identity, library runtime ownership, directory durability evidence and bounded concurrent catalog access before switching persistence in E5.
+
+### E4 refinement: real volume barrier and independent library clients
+
+`python3 tests/hosted_sqlite.py` builds a test variant of the normal `passarela.library` with a private probe vector and its own CRT owner, based on the Inference runtime approach. It uses two independent Shell processes against the resident library. The production vector list does not include the probe.
+
+- AROS DOS `Flush(file)` drains its file buffer. The hosted `emul-handler` does not implement `ACTION_FLUSH`; the probe observed DOS error 209, and the adapter propagated `SQLITE_IOERR_DIR_FSYNC` before creating a database there.
+- In the same hosted bench, the **native AFS handler** ran on a private image using `hostdisk.device`. At SDK revision `37ec9a91d0`, AFS `ACTION_FLUSH` writes dirty blocks and the root block, then issues `CMD_UPDATE` and checks its result. The Linux hostdisk backend implements that update via host `fsync`. The test does not claim these semantics for other handlers, device drivers or physical native hardware.
+- The strict adapter preserves SQLite's file sync and uses the native volume barrier for journal namespace changes. It propagates barrier failures on sync and deletion. Injecting the unsupported `SYS:` barrier at a journal sync rejected the write with extended error 1290. The previous committed value remained readable.
+- Hosted x86_64 on AFS/hostdisk: 17 checks passed, including lock contention between separate library consumers, error propagation, journal presence at the next boot, two pages replayed, and journal cleanup. Volume/device qualification on a native deployment stack remains separate.
+
+### E5 started: MODELS: root discovery
+
+`PasGetModelRoots` and `Passarela ROOTS` enumerate physical roots via the DOS multiassign API, show an unavailable root when its path cannot be resolved, and report the volume's DOS write-protection flag. The hosted regression checks absent assign, single root, two roots and duplicate targets. This is root discovery only. The per-root SQLite catalog, federated reads, directed writes and reserved-child validation remain open.
