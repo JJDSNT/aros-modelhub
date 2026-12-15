@@ -10,7 +10,7 @@ Inputs:
     own Linux reference (tests/voice/piper_fixture.py prepare), whose compare
     step also judges the native audio.
 
-One boot in a private copy of the pair's reference guest:
+Boots in a private overlay of the pair's reference guest:
   - Passarela ASSESS on a language package (SmolLM2 GGUF), a speech package
     (Piper ORT + JSON config) and a GGUF of an unqualified architecture;
   - pasinfer: resolve -> assess -> InfLoadModelFile -> run -> InfReleaseModel
@@ -77,22 +77,18 @@ def main():
     model, config = found["piper-faber-model"][0], found["piper-faber-config"][0]
     python, piper = piper_reference(model, config)
 
-    guest = OUT / "guest"
     known = []
-    run("cp", "-a", "--reflink=auto", sdk / "guest", guest)
-    shutil.rmtree(guest / "Developer")
+    unsupported = OUT / "gpt2.gguf"
+    run(sys.executable, ROOT / "tests/make-architecture-gguf.py", "gpt2", unsupported)
+    guest = e1.mount_guest(OUT, [e1.STAGE, INFERENCE_STAGE, sdk / "guest"], {
+        "e4-model.gguf": found["smollm"][0],
+        "faber.ort": piper / f"{model.stem}.basic.ort",
+        config.name: config,
+        "gpt2.gguf": unsupported,
+    })
     boot_conf = guest / "boot/linux/AROSBootstrap.conf"
     boot_conf.write_text(boot_conf.read_text() + "\nmemory 512\n")
-    shutil.copy2(e1.STAGE / "Libs/passarela.library", guest / "Libs")
-    shutil.copy2(INFERENCE_STAGE / "Libs/inference.library", guest / "Libs")
-    for tool in ("Passarela", "pasinfer"):
-        shutil.copy2(e1.STAGE / "C" / tool, guest / "C")
     models = guest / "Models"
-    models.mkdir()
-    shutil.copy2(found["smollm"][0], models / "e4-model.gguf")
-    shutil.copy2(piper / f"{model.stem}.basic.ort", models / "faber.ort")
-    shutil.copy2(config, models / config.name)
-    run(sys.executable, INFERENCE / "tests/e4/make-architecture-gguf.py", "gpt2", models / "gpt2.gguf")
     bindings = guest / "Piper"
     bindings.mkdir()
     for case in CASES:
@@ -198,10 +194,9 @@ def main():
             f.write(f"KNOWN {name} {detail}\n")
         f.write(f"e2-hosted={'fail' if failed else 'pass'} ({len(results) - len(failed)}/{len(results)})\n")
     print(f"e2-hosted={'fail' if failed else 'pass'} ({len(results) - len(failed)}/{len(results)})")
-    if not failed:
-        shutil.rmtree(guest)
     return 1 if failed else 0
 
 
 if __name__ == "__main__":
+    e1.enter_mount_namespace()
     sys.exit(main())

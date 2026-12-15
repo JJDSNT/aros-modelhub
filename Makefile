@@ -9,8 +9,7 @@ SANITIZE := -fsanitize=address,undefined -fno-sanitize-recover=all
 .PHONY: all hosted-x86_64 check check-host check-hosted-x86_64 check-hosted-x86_64-e2 clean
 all: hosted-x86_64
 
-hosted-x86_64:
-	sh build_support/build.sh
+include build_support/hosted.mk
 
 $(HOST)/core_test: $(CORE) src/core/core.h src/core/textio.h tests/host/core_test.c \
 		tests/host/sha256_openssl.c tests/common/sha256_vectors.h

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """E1 hosted x86_64 qualification of passarela.library (ISSUE-0001).
 
-Runs in a private writable copy of the pair's reference guest:
+Runs in a private overlay of the pair's reference guest:
   boot 1  pascheck: API regression (SHA-256 vectors on mbedcrypto, quick check
           vs integrity, offline, recovery, manifests, cancel, leases,
           concurrency, expunge).
@@ -18,6 +18,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+from guest import enter_mount_namespace, mount_guest
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILD = ROOT / ".passarela-build"
@@ -48,22 +50,21 @@ def sha256(path):
 
 
 def fixtures():
+    entries = [line.split("\t")[:4]
+               for line in (ROOT / "tests/fixtures.tsv").read_text().splitlines()
+               if line and not line.startswith("#")]
+    if all((SEED / name).is_file() and sha256(SEED / name) == digest
+           for _, name, _, digest in entries):
+        return {ident: (SEED / name, digest) for ident, name, _, digest in entries}
     FIXTURES.mkdir(parents=True, exist_ok=True)
     found = {}
-    for line in (ROOT / "tests/fixtures.tsv").read_text().splitlines():
-        if not line or line.startswith("#"):
-            continue
-        ident, name, url, digest = line.split("\t")[:4]
+    for ident, name, url, digest in entries:
         target = FIXTURES / name
         if not target.is_file() or sha256(target) != digest:
-            seed = SEED / name
-            if seed.is_file() and sha256(seed) == digest:
-                subprocess.run(["cp", "--reflink=auto", seed, target], check=True)
-            else:
-                subprocess.run(["curl", "-sSfL", "-o", f"{target}.part", url], check=True)
-                Path(f"{target}.part").replace(target)
-        if sha256(target) != digest:
-            sys.exit(f"fixture {name}: SHA-256 mismatch")
+            subprocess.run(["curl", "-sSfL", "-o", f"{target}.part", url], check=True)
+            if sha256(Path(f"{target}.part")) != digest:
+                sys.exit(f"fixture {name}: SHA-256 mismatch")
+            Path(f"{target}.part").replace(target)
         found[ident] = (target, digest)
     return found
 
@@ -132,16 +133,10 @@ def main():
     shutil.rmtree(OUT, ignore_errors=True)
     OUT.mkdir(parents=True)
     found = fixtures()
-    guest = OUT / "guest"
-    subprocess.run(["cp", "-a", "--reflink=auto", sdk / "guest", guest], check=True)
-    shutil.rmtree(guest / "Developer")
-    shutil.copy2(STAGE / "Libs/passarela.library", guest / "Libs")
-    for tool in ("Passarela", "pascheck"):
-        shutil.copy2(STAGE / "C" / tool, guest / "C")
+    guest = mount_guest(OUT, [STAGE, sdk / "guest"],
+                        {path.name: path for path, _ in found.values()},
+                        model_directory=found["smollm"][0].parent)
     models = guest / "Models"
-    models.mkdir()
-    for path, _ in found.values():
-        subprocess.run(["cp", "--reflink=auto", path, models / path.name], check=True)
     large = guest / "Large"
     large.mkdir()
     with open(large / "large.bin", "wb") as f:
@@ -260,10 +255,9 @@ def main():
             f.write(f"{'PASS' if ok else 'FAIL'} {name} {detail}".rstrip() + "\n")
         f.write(f"e1-hosted={'fail' if failed else 'pass'} ({len(results) - len(failed)}/{len(results)})\n")
     print(f"e1-hosted={'fail' if failed else 'pass'} ({len(results) - len(failed)}/{len(results)})")
-    if not failed:
-        shutil.rmtree(guest)
     return 1 if failed else 0
 
 
 if __name__ == "__main__":
+    enter_mount_namespace()
     sys.exit(main())

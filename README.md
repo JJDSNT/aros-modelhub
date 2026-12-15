@@ -21,7 +21,7 @@ Hosted x86_64, with the qualified pair in `~/aros-sdk` (`AROS_SDK` selects anoth
 
     make hosted-x86_64          # Libs/passarela.library, C/Passarela, SDK headers
     make check-host             # portable core, with sanitizers (needs OpenSSL headers)
-    make check-hosted-x86_64    # native checks in a private copy of the reference guest
+    make check-hosted-x86_64    # native checks in a private overlay of the reference guest
     make check-hosted-x86_64-e2 # E2 with inference.library (INFERENCE_ROOT: aros-inference, dialogue profile built)
 
 Outputs go to `.passarela-build/`. The `Passarela` command registers and inspects packages, for example `Passarela REGISTER piper Work:voice.onnx Work:voice.onnx.json ROLES=weights,config`. The current Express implementation uses `PASSARELA:`; the accepted next architecture replaces it with `MODELS:` (including multiassigns), OCI Image Layout, ModelPack and SQLite. No legacy fallback is required. `Passarela ASSESS <alias>` asks inference.library (version 7 or later, when present) about each file; applications load a package through inference.library with `pas_inf_load` from `<passarela/inference.h>` (`-lpasinference`).
