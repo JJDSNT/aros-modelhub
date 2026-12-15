@@ -44,6 +44,7 @@ def build_probe(sdk, work):
         for source_path in (
             "tests/aros/sqlite_probe.c", "tests/aros/sqlite_strict_vfs.c",
             "tests/aros/sqlite_crt.c", "src/aros/storage_barrier.c",
+            "src/core/sqlite_catalog.c", "tests/aros/sqlite_catalog_probe.c",
         ):
             source = hosted.ROOT / source_path
             obj = work / (source.stem + ".o")
@@ -135,6 +136,59 @@ E4:
     hosted.record("SQLite replayed journal pages", bool(re.search(r"recovered [1-9]\d* pages?", report)))
     check_result(reboot, journal, "journal present after shutdown and removed after recovery", ["0", "20"])
     hosted.record("recovered journal path is absent", "object not found" in hosted.step(reboot, journal)[1][0])
+    weights = guest / "fixture-weights"
+    config = guest / "fixture-config"
+    weights.write_bytes(b"synthetic weights for catalog qualification\n")
+    config.write_bytes(b"{}\n")
+    (guest / "fixture-other").write_bytes(b"different synthetic weights\n")
+    catalog = "sqlite-probe E4:catalog-a/catalog.db"
+    other = "sqlite-probe E4:catalog-b/catalog.db"
+    add_a = f"{catalog} catalog-add-a"
+    add_b = f"{catalog} catalog-add-b"
+    lookup = f"{catalog} catalog-read"
+    scoped = f"{other} catalog-read"
+    alias_lookup = f"{catalog} catalog-read-alias"
+    foreign = "sqlite-probe E4:foreign.db catalog-foreign"
+    retained = f"{catalog} catalog-retained"
+    wrote = hosted.sections(hosted.boot(guest, "catalog-write", [
+        mount, "MakeDir E4:set-a E4:set-b E4:catalog-a E4:catalog-b",
+        "Copy SYS:fixture-weights E4:set-a/voice.onnx", "Copy SYS:fixture-config E4:set-a/voice.json",
+        "Copy E4:set-a/voice.onnx E4:set-b/voice.onnx",
+        "Copy E4:set-a/voice.json E4:set-b/voice.json",
+        "Copy SYS:fixture-other E4:set-a/other.onnx",
+        add_a, add_b, f"{catalog} catalog-conflict", f"{catalog} catalog-alias",
+        f"{other} catalog-add-a", scoped, foreign,
+    ], 25))
+    resolved = hosted.sections(hosted.boot(guest, "catalog-reboot", [
+        mount, lookup, scoped, f"{catalog} catalog-federate", f"{catalog} catalog-unregister", lookup, alias_lookup,
+        f"{catalog} catalog-unregister-alias", alias_lookup, scoped,
+        retained,
+    ], 25))
+    check_result(wrote, add_a, "first external placement registered", ["0"])
+    check_result(wrote, add_b, "second external placement registered", ["0"])
+    first_id = re.search(r"package=([0-9a-f]{64})", hosted.step(wrote, add_a)[0][0])
+    second_id = re.search(r"package=([0-9a-f]{64})", hosted.step(wrote, add_b)[0][0])
+    hosted.record("manifest identity independent of path", bool(first_id and second_id and
+                                                              first_id[1] == second_id[1]))
+    hosted.record("conflicting alias rejected", "catalog=4" in
+                  hosted.step(wrote, f"{catalog} catalog-conflict")[0][0])
+    hosted.record("unrelated database refused", "catalog=6" in hosted.step(wrote, foreign)[0][0])
+    check_result(resolved, lookup, "catalog persisted, then alias was removed", ["0", "20"])
+    locations = hosted.step(resolved, lookup)
+    hosted.record("two complete placements survived reboot", "placements=2" in locations[0][0])
+    check_result(resolved, alias_lookup, "second alias retained revision until removed", ["0", "20"])
+    check_result(resolved, scoped, "different root kept its independent metadata", ["0", "0"])
+    report, rc = hosted.step(resolved, f"{catalog} catalog-federate")[0]
+    hosted.record("federation returned both catalogs and the offline root", rc == "0" and all(
+        line in report for line in ("root=E4:catalog-a status=0 placements=2",
+                                    "root=E4:catalog-b status=0 placements=1",
+                                    "root=Offline:catalog status=10 placements=0")))
+    report, rc = hosted.step(resolved, retained)[0]
+    for placement in ("set-a", "set-b"):
+        for filename, fixture in (("voice.onnx", weights), ("voice.json", config)):
+            path = f"E4:{placement}/{filename}"
+            expected = f"retained={path} sha256={hosted.sha256(fixture)}"
+            hosted.record(f"source unchanged: {path}", rc == "0" and expected in report)
     summary = hosted.OUT / "summary.txt"
     summary.write_text("".join(f"{'PASS' if ok else 'FAIL'} {name}\n" for name, ok, _ in hosted.results))
     print(f"Evidence: {summary}")

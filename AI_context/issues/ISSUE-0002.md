@@ -103,3 +103,15 @@ Reproduce with `python3 tests/hosted_sqlite.py` on the qualified hosted x86_64 p
 ### E5 started: MODELS: root discovery
 
 `PasGetModelRoots` and `Passarela ROOTS` enumerate physical roots via the DOS multiassign API, show an unavailable root when its path cannot be resolved, and report the volume's DOS write-protection flag. The hosted regression checks absent assign, single root, two roots and duplicate targets. This is root discovery only. The per-root SQLite catalog, federated reads, directed writes and reserved-child validation remain open.
+
+### E5 Inference checkpoint
+
+The Inference remote `main` at [b381995](https://github.com/JJDSNT/aros-inference/tree/b381995fea38bca84081d041423e69819ea91ee4) includes the common architectural direction and the coordinated source review. Its runtime passes explicit native paths to the selected file backend through `InfLoadModelFile` and supports direct byte input in formats that have a memory loader. `MODELS:` appears in documentation, while the reviewed runtime has no separate default-root selection. Direct assign syntax and multiassign lookup therefore require backend-specific runtime evidence. The remote `main` still lacks `InfQueryModelFileA`; E2's `ee80285` is available in the existing Inference work. The model release API can leave a model alive through its session references, so the optional adapter contract requires sessions and asynchronous work to finish before dropping the package lease.
+
+The conventional resolution section defines the agreed handoff for both projects. E7 requires corresponding Inference implementation and documentation, actual offline direct and resolved loads on both sides, and qualification of the reused query and runtime lifetime fix. The E5 source checkpoint alone does not close E7.
+
+### E5 per-root storage and federation qualification
+
+The SQLite catalog core reuses the existing manifest encoder, SHA-256 and case-insensitive aliases. Package rows are immutable by content identity. Placement rows group ordered component locations, mark external ownership, and retain DOS datestamps and verification metadata. Registration commits package, placement and alias together. The root visitor reports each physical catalog's result or unavailability separately. It never writes or chooses a root on behalf of the caller.
+
+The AFS/hostdisk library qualification exercises two catalog databases, two complete placements with the same package ID, conflicting aliases, unrelated database refusal and restart resolution. The metadata-only unregister primitive removes one alias and preserves references from another alias or another root. All four external files kept their SHA-256 digests after unregistering. The production CLI and library catalog entry points still use the existing Express storage. Integrating the new core with native root selection, catalog directory ownership and public lease construction remains E5 work. The unregister probe does not close E6.

@@ -6,6 +6,7 @@
 
 int pas_probe_strict_vfs(sqlite3_vfs *vfs);
 void pas_probe_fail_next_sync(void);
+int pas_probe_catalog_action(sqlite3 *db, const char *action);
 
 static int full_path(sqlite3_vfs *vfs, const char *path, int capacity, char *output)
 {
@@ -55,7 +56,11 @@ LONG PasProbeSqlite(CONST_STRPTR native_path, CONST_STRPTR native_action)
     if (rc == SQLITE_OK)
         rc = sqlite3_exec(db, "PRAGMA synchronous=EXTRA;", NULL, NULL, NULL);
     if (rc == SQLITE_OK) {
-        if (strcmp(action, "create") == 0) {
+        if (!strncmp(action, "catalog-", 8)) {
+            int status = pas_probe_catalog_action(db, action);
+            Printf((CONST_STRPTR)"catalog=%ld\n", (LONG)status);
+            rc = status == 0 ? SQLITE_OK : SQLITE_ERROR;
+        } else if (strcmp(action, "create") == 0) {
             rc = sqlite3_exec(db, "PRAGMA journal_mode=DELETE;"
                              "CREATE TABLE probe(x); INSERT INTO probe VALUES (7);",
                              NULL, NULL, NULL);

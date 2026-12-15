@@ -4,8 +4,8 @@
 /* Consumer path from a Passarela package to inference.library (ISSUE-0001
  * E2, decision D8): resolve the alias to a lease, ask the engine, load the
  * leased file with InfLoadModelFile, run, then pas_inf_release releases
- * the model before the lease. The lease therefore covers the whole time the
- * engine may read the file.
+ * the model before the lease. If the caller creates sessions or submits
+ * asynchronous work, finish and release them before calling pas_inf_release.
  *
  * Link with -lpasinference. The caller opens passarela.library and
  * inference.library (INF_E4_VERSION or later; the assessment needs
@@ -35,7 +35,8 @@ LONG pas_inf_load(struct Library *PassarelaBase, struct Library *InferenceBase,
 LONG pas_inf_find_file(struct Library *PassarelaBase, struct PasLease *lease, CONST_STRPTR role,
                        ULONG *index, struct PasFileInfo *info);
 
-/* Releases the model, then the lease. */
+/* Releases the model, then the lease. The caller must first release all
+ * sessions and finish any asynchronous work retaining this model. */
 void pas_inf_release(struct Library *PassarelaBase, struct Library *InferenceBase,
                      struct PasInfModel *model);
 
