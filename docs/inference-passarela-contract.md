@@ -65,3 +65,18 @@ The owner clarified that a justified dependency specific to a catalog-backed fea
 ### Bidirectional economic catalog research (2026-12-18)
 
 See [Passarela and FinOps](research/finops-model-catalog.md). Candidate distinction: model/offer identity and scoped pricing references are catalog concerns; actual pricing and billing evidence come from suppliers; Inference retains runtime admission and dispatch; the authority and persistence of shared financial policy/reservations/accounting remain open. Paid acquisition may independently consult that authority. Financial feedback may inform catalog lifecycle recommendations but confers no authority to remove artifacts or purchase/provision resources. This is research, not a change to the accepted contract or ABI.
+
+
+### Owner constraints on optional dependency and circular references (2026-12-18)
+
+The direct feature-scoped OpenLibrary candidate must fail explicitly and
+locally when the dependency cannot open, including absent/old/failing
+Passarela; NULL alone is not a specific diagnosis. Preserve direct
+Inference operations. No mutual initial/open or persistent reference cycle.
+Catalog-only metadata/resolve/lease operations must not call Inference;
+explicit PasAssess must use an already resolved direct Inference assessment
+path that cannot call back into Passarela. No cross-library calls under
+catalog/scheduler locks; qualify retained leases, close/expunge and recovery
+including ISSUE-0029. See [research acceptance matrix](https://github.com/JJDSNT/aros-inference/blob/main/docs/inference-routing-research.md#13-owner-constraints-optional-open-failure-and-no-circular-execution-2026-12-18).
+These are constraints on the candidate, not a replacement of the accepted
+dependency direction or Express delivery scope.
