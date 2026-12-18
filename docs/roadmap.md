@@ -42,6 +42,10 @@ Express II is a progressive implementation of the definitive architecture, not a
 
 See the [joint intermediate research checkpoint](https://github.com/JJDSNT/aros-inference/blob/main/docs/inference-routing-research.md) for the current local placement/lease API review, candidate snapshot vs optional resolver hypotheses, remote reference/provider capability gaps and open experiments. MM7/MM9/MM12 remain the natural long-roadmap tracks; Express II remains local-first and only preserves extension compatibility at E5/E7/E13. The current integration contract is unchanged: Passarela owns catalog/identity/locations and leases, Inference owns compatibility, admission and execution. No mandatory reverse dependency, new ABI, remote execution gate or implementation is authorized.
 
+### Economic catalog and lifecycle feedback (research, 2026-12-18)
+
+See [Passarela and FinOps — bidirectional research checkpoint](research/finops-model-catalog.md). Catalog identity and offering/price references can support financial attribution and placement; demand/cost/SLO evidence can inform acquisition and lifecycle recommendations in return. Budget authority, accounting persistence and provider tariff integration remain open. MM4–MM9/MM11/MM12 are research anchors, not new Express gates. Existing lifecycle safeguards, dependencies and priorities remain accepted as documented.
+
 ## Endianness independence — priority audit (pending)
 
 Owner-directed cross-cutting work item (2026-12-16), governed by [aros-sdk POLICY.md, section 7](https://github.com/JJDSNT/aros-sdk/blob/main/POLICY.md#7-endianness-independence). It is an explicit retrospective audit and a design constraint for new/changed work; it does not alter accepted milestones, their qualification scope, or the approved Express cutoff.
