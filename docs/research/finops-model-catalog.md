@@ -163,3 +163,18 @@ Open: authority/persistence and scope of shared financial policy, reliable
 provider tariff sources and normalized units, history aggregation and
 privacy, local cost calibration, estimate uncertainty, budget recovery,
 catalog lookup strategy and optional dependency lifecycle.
+
+
+## 7. Research deepening: cost outcomes and lifecycle feedback (2026-12-18)
+
+See [five-track FinOps research](https://github.com/JJDSNT/aros-inference/blob/main/docs/inference-routing-research.md#14-finops-control-and-outcome-economics--research-deepening-2026-12-18).
+It adds outcome-based economic comparisons, forecast and retention
+recommendations, budget reserve/settle/reconcile semantics, marginal versus
+fully allocated hybrid inference cost, and cross-agent/workflow accounting
+identities. A sequential synthetic ten-assertion budget fixture illustrates
+late billing exposure and overrun visibility; it does not prove concurrency
+or native recovery. A dedicated aros-finops research repository is preferred
+but not created; deployment/library/persistence decisions remain open.
+Acquisition can consume the same financial authority independently of
+Inference; no financial advice authorizes purchases, physical deletion,
+or provisioning. No new gates, implementation or contract freeze.
