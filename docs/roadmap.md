@@ -55,3 +55,16 @@ Owner-directed cross-cutting work item (2026-12-16), governed by [aros-sdk POLIC
 - [ ] Verify canonical byte vectors, relevant interoperability and regressions on little-endian and big-endian runtimes with the applicable SDK; report any unavailable target as pending with its blocker, not as qualified. Preserve existing accepted evidence and document new evidence in the project tracker.
 
 Audit status: pending. Existing validation remains valid only for its documented scope. No new implementation authorization or change of delivery priority is implied.
+
+
+## Proposed RunPod Express — remote execution reference
+
+The [joint Sapience RX0–RX8 roadmap](https://github.com/JJDSNT/aros-sapience/blob/main/docs/runpod-express-roadmap.md) is a concrete reference
+for MM9/MM12 remote catalog/discovery, not a replacement or requirement for
+Express II E4–E13 local acceptance. Passarela would register remote-only
+model/offering references, optionally enumerate authorized existing
+endpoints and expose provenance, freshness, identity and pricing references
+without downloading weights. Runtime readiness/admission stays Inference;
+financial authorization and reconciliation are FinOps concerns. No automatic
+provisioning, reverse mandatory dependency, contract freeze, implementation
+or account access authorized. Existing E7/ISSUE-0029 priorities remain.
