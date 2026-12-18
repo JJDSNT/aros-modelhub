@@ -36,3 +36,6 @@ Inference intervention checkpoints recorded in ISSUE-0002 and linked technical r
 ## Joint discovery/routing research checkpoint (2026-12-18)
 
 Owner-requested [joint research record](https://github.com/JJDSNT/aros-inference/blob/main/docs/inference-routing-research.md) reviews current placement/lease interfaces and future remote offerings and compares optional candidate handoff/resolver approaches. Existing MM7/MM9/MM12 and Express II alignment remain unchanged. No code/build/qualification or implementation authorization; preserve E7/ISSUE-0029 obligations. Next research is metadata fixtures and capability/lifetime boundary review.
+
+
+2026-12-18 — [Optional dependency constraints](../docs/inference-passarela-contract.md) and [FinOps follow-up](../docs/research/finops-model-catalog.md): owner requires explicit scoped opening failure and no circular library dependency. Catalog-only path must not call Inference; PasAssess must remain a non-reentrant direct assessment. Expanded bidirectional economics research, no new gate or implementation; preserve E7/ISSUE-0029 and current priorities.
