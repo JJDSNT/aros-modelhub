@@ -60,3 +60,8 @@ See [joint intermediate checkpoint](https://github.com/JJDSNT/aros-inference/blo
 ## Owner research refinement (2026-12-18)
 
 The owner clarified that a justified dependency specific to a catalog-backed feature need not be avoided merely for architectural purity. Compare direct optional Passarela use with external handoff and a resolver; direct local execution stays independent. If chosen, review the Inference ADR 0002 and both contracts before implementing. Catalog price references/history are possible; live budget admission belongs to Inference; durable accounting ownership is not decided. See [FinOps and feature-scoped dependency refinement](https://github.com/JJDSNT/aros-inference/blob/main/docs/inference-routing-research.md#9-owner-refinement--feature-scoped-dependency-and-finops-2026-12-18).
+
+
+### Bidirectional economic catalog research (2026-12-18)
+
+See [Passarela and FinOps](research/finops-model-catalog.md). Candidate distinction: model/offer identity and scoped pricing references are catalog concerns; actual pricing and billing evidence come from suppliers; Inference retains runtime admission and dispatch; the authority and persistence of shared financial policy/reservations/accounting remain open. Paid acquisition may independently consult that authority. Financial feedback may inform catalog lifecycle recommendations but confers no authority to remove artifacts or purchase/provision resources. This is research, not a change to the accepted contract or ABI.
