@@ -56,3 +56,7 @@ Coordinated Express II checkpoints are defined in [ISSUE-0002](https://github.co
 ## Open discovery/routing research (2026-12-18)
 
 See [joint intermediate checkpoint](https://github.com/JJDSNT/aros-inference/blob/main/docs/inference-routing-research.md) for candidate-set handoff and optional discovery interface hypotheses. The present single-reference handoff and accepted dependency direction remain in force. No new ABI, remote execution gate or reverse dependency is accepted here.
+
+## Owner research refinement (2026-12-18)
+
+The owner clarified that a justified dependency specific to a catalog-backed feature need not be avoided merely for architectural purity. Compare direct optional Passarela use with external handoff and a resolver; direct local execution stays independent. If chosen, review the Inference ADR 0002 and both contracts before implementing. Catalog price references/history are possible; live budget admission belongs to Inference; durable accounting ownership is not decided. See [FinOps and feature-scoped dependency refinement](https://github.com/JJDSNT/aros-inference/blob/main/docs/inference-routing-research.md#9-owner-refinement--feature-scoped-dependency-and-finops-2026-12-18).
